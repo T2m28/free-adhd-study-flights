@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>Locked In Flight</title><style>/*%STYLE%*/</style></head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons"><defs>
+<symbol id="i-jet" viewBox="0 0 24 24"><path d="M12 2c-.7 0-1.1 1-1.1 2.2l-.2 4.5-8 5.3v1.7l8.1-2.8.4 5.4-2.6 2v1.2l3.4-1.2 3.4 1.2v-1.2l-2.6-2 .4-5.4 8.1 2.8V14l-8-5.3-.2-4.5C13.1 3 12.7 2 12 2Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-log" viewBox="0 0 24 24"><path d="M4 5h14a2 2 0 0 1 2 2v13H7a3 3 0 0 1-3-3V5Zm3 12h13M8 5v8"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10h4l5-4v12l-5-4H4zM16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></symbol>
+<symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="3.6" ry="8"/><path d="M4 12h16"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+</defs></svg>
+<header><div class="brand"><svg aria-hidden="true"><use href="#i-jet"/></svg> Locked In Flight</div><div class="header-right"><span class="edition">PORTABLE EDITION</span><button id="log-open" class="outline"><svg aria-hidden="true"><use href="#i-log"/></svg> Flight log</button></div></header>
+<main>
+<section class="atlas" aria-label="Interactive flight globe">
+<div id="map" role="group" tabindex="0" aria-label="Flight globe. Drag or use arrow keys to rotate. Use plus and minus to zoom. Select airports with the route controls."><canvas id="earth" aria-hidden="true"></canvas><canvas id="overlay" aria-hidden="true"></canvas></div>
+<div class="map-top"><div class="map-kicker"><span class="ring"></span><span id="map-label">ROUTE PREVIEW</span></div><div class="map-kicker" id="compass">N ↑</div></div>
+<div class="map-toolbar" aria-label="Map controls"><button id="map-plus" aria-label="Zoom in" title="Zoom in">+</button><button id="map-minus" aria-label="Zoom out" title="Zoom out">−</button><button id="map-fit" aria-label="Fit route" title="Fit route"><svg aria-hidden="true"><use href="#i-locate"/></svg></button><button id="map-world" aria-label="Show entire globe" title="Show entire globe"><svg aria-hidden="true"><use href="#i-globe"/></svg></button></div>
+<div class="map-caption"><span>EARTH IMAGERY</span> NASA Blue Marble</div>
+</section>
+<aside aria-label="Flight controls">
+<div class="eyebrow"><span class="rule"></span><span id="panel-label">DEPARTURE BOARD</span></div>
+<h1 id="panel-title">Flight deck</h1>
+<p class="intro" id="panel-intro">Choose a route for your next focus session.</p>
+<div class="route">
+<button class="airport" id="origin-open"><span class="airport-kicker"><i class="marker"></i> DEPARTURE</span><span class="airport-detail"><strong id="from-code"></strong><svg aria-hidden="true"><use href="#i-chevron"/></svg></span><span class="city" id="from-city"></span></button>
+<button class="airport" id="dest-open"><span class="airport-kicker"><i class="marker filled"></i> ARRIVAL</span><span class="airport-detail"><strong id="to-code"></strong><svg aria-hidden="true"><use href="#i-chevron"/></svg></span><span class="city" id="to-city"></span></button>
+</div>
+<div class="metric-row"><div><span class="metric-label" id="time-label">FLIGHT TIME</span><strong id="time-value"></strong></div><div><span class="metric-label" id="dist-label">ROUTE DISTANCE</span><strong id="dist-value"></strong></div></div>
+<div id="flight-progress" hidden><div class="meter"><div id="progress-value"></div></div><p id="phase" class="phase"></p></div>
+<div class="actions"><button id="start" class="primary">Start flight <svg aria-hidden="true"><use href="#i-arrow"/></svg></button><button id="pause" class="primary" hidden>Pause flight</button><button id="end" class="outline" hidden>End flight</button><button id="new" class="primary" hidden>Choose another flight <svg aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
+<div class="sound"><div class="sound-head"><label class="sound-title" for="volume"><svg aria-hidden="true"><use href="#i-sound"/></svg> Cabin sound</label><output id="volume-value" for="volume">45%</output></div><input id="volume" type="range" min="0" max="100" step="1" value="45"></div>
+<div class="local-note" id="local-note">Flight log saved on this device.</div>
+</aside>
+</main>
+<dialog id="airport-dialog" aria-labelledby="airport-title"><div class="dialog-pad"><div class="dialog-top"><div class="eyebrow"><span class="rule"></span>AIRPORT DIRECTORY</div><button class="close" type="button" aria-label="Close airport search" data-close>×</button></div><h2 id="airport-title">Choose departure</h2><label class="sr" for="airport-query">Search airports by city, airport or IATA code</label><input id="airport-query" class="search" type="search" placeholder="Search city, airport or IATA code" autocomplete="off"><button id="nearest" class="outline small">Find nearby airports</button><div class="search-status" id="airport-status" role="status"></div><div id="airport-results" class="results"></div></div></dialog>
+<dialog id="log-dialog" aria-labelledby="log-title"><div class="dialog-pad"><div class="dialog-top"><div class="eyebrow"><span class="rule"></span>FLIGHT RECORDS</div><button class="close" data-close type="button" aria-label="Close flight log">×</button></div><h2 id="log-title">Flight log</h2><p class="intro">Your sessions on this device.</p><div id="log-list" class="results"></div></div></dialog>
+<dialog id="end-dialog" aria-labelledby="end-title"><div class="dialog-pad"><div class="eyebrow"><span class="rule"></span>EARLY ARRIVAL</div><h2 id="end-title">End this flight?</h2><p class="intro">The time you have spent focusing will be saved in your flight log.</p><div class="dialog-actions"><button class="outline" data-close>Keep flying</button><button id="confirm-end" class="primary">End and save</button></div></div></dialog>
+<p id="status" role="status" class="sr"></p>
+<script type="application/json" id="catalog">/*%AIRPORTS%*/</script><img id="earth-source" alt="" hidden src="data:image/jpeg;base64,/*%EARTH%*/">
+<script>/*%ENGINE%*/</script><script>/*%GLOBE%*/</script><script>/*%APP%*/</script></body></html>

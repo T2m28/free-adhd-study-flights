@@ -1,0 +1,49 @@
+name: Windows edition
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'release/**']
+    paths:
+      - 'Windows/**'
+      - 'Packaging/Windows/**'
+      - 'Sources/LockedInFlight/Resources/**'
+      - '.github/workflows/windows.yml'
+  pull_request:
+    paths:
+      - 'Windows/**'
+      - 'Packaging/Windows/**'
+      - 'Sources/LockedInFlight/Resources/**'
+      - '.github/workflows/windows.yml'
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test flight calculations
+        run: node Windows/test.cjs
+      - name: Build Windows executable and standalone HTML
+        shell: pwsh
+        run: ./Packaging/Windows/Build.ps1
+      - name: Launch the executable
+        shell: pwsh
+        run: |
+          $p = Start-Process './build/windows/Locked-In-Flight-Windows.exe' -PassThru
+          if (!$p.WaitForExit(20000) -or $p.ExitCode -ne 0) { throw "Launcher failed" }
+          $page = Join-Path $env:LOCALAPPDATA 'Locked In Flight/Locked In Flight.html'
+          if ((Get-FileHash $page).Hash -ne (Get-FileHash './build/windows/Locked In Flight.html').Hash) { throw "Packaged page mismatch" }
+      - name: Exercise the packaged app in Microsoft Edge
+        run: node Windows/smoke.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-edition
+          path: |
+            build/windows/Locked-In-Flight-Windows.exe
+            build/windows/Locked In Flight.html
+            build/screenshots/*.png
+          if-no-files-found: error
