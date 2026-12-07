@@ -29,7 +29,8 @@ jobs:
         run: node Windows/test.cjs
       - name: Build Windows executable and standalone HTML
         shell: pwsh
-        run: ./Packaging/Windows/Build.ps1
+        run: |
+          & (Resolve-Path 'Packaging/Windows/Build.ps1').ProviderPath
       - name: Launch the executable
         shell: pwsh
         run: |

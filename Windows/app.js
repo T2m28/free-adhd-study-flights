@@ -5,7 +5,7 @@
   const airports=JSON.parse($('catalog').textContent).map(([code,city,name,country,lat,lon,localCity])=>({code,city,name,country,coord:[lat,lon],vector:FlightMath.vec([lat,lon]),search:norm([code,city,name,country,localCity].join(' '))}));
   const codes=new Map(airports.map(a=>[a.code,a]));
   const key='locked-in-flight.portable.v1', defaults={from:'LHR',to:'CDG',volume:45,flight:null,log:[]};
-  let saved={...defaults}, storageOK=true,clock=null,route=null,nearest=null,selecting='from',locationID=0,lastText='',lastPaint=0;
+  let saved={...defaults}, storageOK=true,clock=null,route=null,nearest=null,selecting='from',locationID=0,lastText='',lastPaint=0,landingTimer=0;
   function normalize(value){
     const s={...defaults};
     if(value&&typeof value==='object'){
@@ -43,7 +43,7 @@
     $('start').hidden=!!f;$('pause').hidden=$('end').hidden=!active;$('new').hidden=!arrived;$('pause').textContent=paused?'Resume flight':'Pause flight';$('flight-progress').hidden=!active;
     $('dist-label').textContent=active?'DISTANCE LEFT':'ROUTE DISTANCE';$('time-label').textContent=active?'TIME LEFT':'FLIGHT TIME';
     $('volume').value=saved.volume;$('volume-value').textContent=saved.volume+'%';
-    lastText='';updateNumbers();storageHint();
+    lastText='';updateNumbers();storageHint();scheduleLanding();
   }
   function updateNumbers(){
     const f=saved.flight,sofar=elapsed(),position=clock.at(sofar),active=f&&f.phase!=='arrived';
@@ -51,6 +51,13 @@
     const phase=active?(f.phase==='paused'?'Paused':position.stage)+' · '+Math.round(f.phase==='paused'?0:position.speed)+' km/h':'';
     const text=time+'|'+dist+'|'+phase;if(text!==lastText){lastText=text;$('time-value').textContent=time;$('dist-value').textContent=dist;$('phase').textContent=phase;if(active)$('progress-value').style.width=(100*sofar/clock.duration)+'%'}
   }
+  function scheduleLanding(){
+    clearTimeout(landingTimer);if(saved.flight?.phase!=='flying')return;
+    // Animation frames stop in minimized windows. Keep arrival independent of rendering.
+    const ms=Math.ceil(Math.max(0,clock.duration-elapsed())*1000);
+    landingTimer=setTimeout(()=>{if(saved.flight?.phase==='flying'&&elapsed()>=clock.duration)finish(true);else scheduleLanding()},Math.max(20,ms));
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&saved.flight?.phase==='flying'&&elapsed()>=clock.duration)finish(true)});
   function finish(completed){
     const f=saved.flight;if(!f||f.phase==='arrived')return;const date=Date.now(),seconds=completed?clock.duration:elapsed(date);
     if(!saved.log.some(r=>r.id===f.id))saved.log.unshift({id:f.id,from:saved.from,to:saved.to,seconds,km:clock.at(seconds).km,completed,date:completed&&f.phase==='flying'?f.anchor+1000*Math.max(0,clock.duration-f.elapsed):date});
@@ -78,10 +85,12 @@
         const hum=ctx.createOscillator(),soft=ctx.createGain();soft.gain.value=.028;hum.type='sine';hum.frequency.value=58;hum.connect(soft);soft.connect(gain);hum.start();
       }
       if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+      gain.gain.cancelScheduledValues(ctx.currentTime);
       gain.gain.setTargetAtTime(saved.volume/100*.56,ctx.currentTime,.12);
+      gain.gain.setTargetAtTime(0,ctx.currentTime+Math.max(.15,clock.duration-elapsed()),.045);
     }catch{ /* Sound is optional if the browser lacks a playback device. */ }
   }
-  function silent(){if(ctx&&gain)gain.gain.setTargetAtTime(0,ctx.currentTime,.045)}
+  function silent(){if(ctx&&gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setTargetAtTime(0,ctx.currentTime,.045)}}
   $('volume').oninput=e=>{saved.volume=+e.target.value;$('volume-value').textContent=saved.volume+'%';persist();sound()};
   $('start').onclick=()=>{if(saved.flight)return;const now=Date.now();saved.flight={id:globalThis.crypto?.randomUUID?.()||String(now)+'-'+Math.random().toString(36).slice(2),phase:'flying',started:now,anchor:now,elapsed:0};
     persist();sound();refresh();$('pause').focus();live('Flight started.')};
