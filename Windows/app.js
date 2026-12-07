@@ -1,6 +1,7 @@
 'use strict';
 (() => {
   const $=id=>document.getElementById(id);
+  if (location.hash === '#apple-map-only') { AppleFlightMap.receiveBridge(); return; }
   const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const airports=JSON.parse($('catalog').textContent).map(([code,city,name,country,lat,lon,localCity])=>({code,city,name,country,coord:[lat,lon],vector:FlightMath.vec([lat,lon]),search:norm([code,city,name,country,localCity].join(' '))}));
   const codes=new Map(airports.map(a=>[a.code,a]));
@@ -29,8 +30,8 @@
   document.querySelectorAll('[data-close]').forEach(x=>x.onclick=()=>x.closest('dialog').close());
   for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}});
 
-  const globe=new FlightGlobe(airports,picked=>{if(saved.flight)return;const side=picked.code===saved.from?'from':'to';openSearch(side,picked.code)});
-  function loadRoute(immediate=false){const a=codes.get(saved.from),b=codes.get(saved.to);globe.setRoute(a,b);route=globe.route;clock=FlightMath.profile(route.km);globe.fit(immediate);refresh()}
+  const flightMap=new AppleFlightMap($('flight-atlas'),airports,picked=>{if(saved.flight)return;const side=picked.code===saved.from?'from':'to';openSearch(side,picked.code)});
+  function loadRoute(immediate=false){const a=codes.get(saved.from),b=codes.get(saved.to);flightMap.setRoute(a,b);route=flightMap.route;clock=FlightMath.profile(route.km);flightMap.fit(immediate);refresh()}
   function refresh(){
     const a=codes.get(saved.from),b=codes.get(saved.to),f=saved.flight,arrived=f?.phase==='arrived',paused=f?.phase==='paused';
     const active=!!f&&!arrived;
@@ -38,7 +39,7 @@
     $('origin-open').disabled=$('dest-open').disabled=!!f;
     $('panel-title').textContent=arrived?'Touchdown':paused?'Flight paused':active?'In flight':'Flight deck';
     $('panel-label').textContent=arrived?'ARRIVAL BOARD':active?'FLIGHT MONITOR':'DEPARTURE BOARD';
-    $('map-label').textContent=arrived?'ARRIVAL':active?(paused?'FLIGHT PAUSED':'IN FLIGHT'):'ROUTE PREVIEW';
+    flightMap.setLabel(arrived?'ARRIVAL':active?(paused?'FLIGHT PAUSED':'IN FLIGHT'):'ROUTE PREVIEW');
     $('panel-intro').textContent=arrived?'Your focus session is in the flight log.':paused?'Your timer and cabin sound are paused.':active?'Your focus session is under way.':'Choose a route for your next focus session.';
     $('start').hidden=!!f;$('pause').hidden=$('end').hidden=!active;$('new').hidden=!arrived;$('pause').textContent=paused?'Resume flight':'Pause flight';$('flight-progress').hidden=!active;
     $('dist-label').textContent=active?'DISTANCE LEFT':'ROUTE DISTANCE';$('time-label').textContent=active?'TIME LEFT':'FLIGHT TIME';
@@ -65,11 +66,11 @@
     live(completed?'Flight complete. Your session has been saved.':'Flight ended and saved.');if(!completed)$('start').focus();
   }
   function tick(now){
-    const f=saved.flight,calm=globe.reduced.matches,interval=calm?100:1000/30;
+    const f=saved.flight,calm=flightMap.reduced.matches,interval=calm?100:1000/30;
     if(now-lastPaint>=interval-.6){lastPaint=now;
       if(f?.phase==='flying'&&elapsed()>=clock.duration)finish(true);
       const time=elapsed(),position=clock.at(time);
-      if(f)updateNumbers();globe.update(route.km?position.km/route.km:0,!!f,now);
+      if(f)updateNumbers();flightMap.update(route.km?position.km/route.km:0,!!f,now);
     }
     requestAnimationFrame(tick);
   }
@@ -100,11 +101,20 @@
     persist();refresh();live(f.phase==='paused'?'Flight paused.':'Flight resumed.')};
   $('end').onclick=()=>show($('end-dialog'));$('confirm-end').onclick=()=>{$('end-dialog').close();finish(false)};
   $('new').onclick=()=>{saved.flight=null;persist();refresh();$('origin-open').focus()};
+  let historyMap=null;
+  function showLogMap(entry) {
+    const host=$('log-map'); host.hidden=false;
+    if(!historyMap)historyMap=new AppleFlightMap(host,airports,null);
+    historyMap.setLabel('SAVED ROUTE');
+    historyMap.setRoute(codes.get(entry.from),codes.get(entry.to));
+    historyMap.fit(true); host.scrollIntoView({block:'nearest'});
+  }
+  $('log-dialog').addEventListener('close',()=>{ historyMap?.destroy(); historyMap=null; $('log-map').hidden=true; });
   function renderLog(){
     const list=$('log-list');list.replaceChildren();if(!saved.log.length){const p=document.createElement('p');p.className='empty';p.textContent='Your first session will appear here after you land or end a flight.';list.append(p);return}
     const date=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short'});
-    for(const r of saved.log){const line=document.createElement('div'),desc=document.createElement('span'),head=document.createElement('strong'),meta=document.createElement('small'),duration=document.createElement('small');
-      line.className='log-row';head.textContent=r.from+' → '+r.to;meta.textContent=date.format(new Date(r.date))+' · '+(r.completed?'Arrived':'Ended early');duration.textContent=timerText(r.seconds)+' · '+distText(r.km);desc.append(head,meta);line.append(desc,duration);list.append(line)}
+    for(const r of saved.log){const line=document.createElement('button'),desc=document.createElement('span'),head=document.createElement('strong'),meta=document.createElement('small'),duration=document.createElement('small');
+      line.className='log-row';line.type='button';line.setAttribute('aria-label','View route on Apple Maps: '+r.from+' to '+r.to);line.onclick=()=>showLogMap(r);head.textContent=r.from+' → '+r.to;meta.textContent=date.format(new Date(r.date))+' · '+(r.completed?'Arrived':'Ended early');duration.textContent=timerText(r.seconds)+' · '+distText(r.km);desc.append(head,meta);line.append(desc,duration);list.append(line)}
   }
   $('log-open').onclick=()=>{renderLog();show($('log-dialog'))};
   function openSearch(side,query=''){

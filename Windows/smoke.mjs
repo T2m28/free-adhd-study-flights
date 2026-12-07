@@ -75,9 +75,12 @@ try {
   await until(() => visible('#start'), 'departure screen');
   assert.equal(await evaluate('document.documentElement.lang'), 'en');
   await evaluate('document.fonts.ready.then(() => true)');
-  await until(() => evaluate("document.getElementById('earth-source')?.naturalWidth > 0 && document.getElementById('from-code')?.textContent === 'LHR'"), 'airport directory and Earth image');
-  await until(() => evaluate("(() => {const c = document.querySelector('#overlay'); return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x>200)})()"), 'drawn map overlay');
-  await click('#map-world'); await click('#map-plus');
+  await until(() => evaluate("document.getElementById('from-code')?.textContent === 'LHR'"), 'airport directory');
+  const appConfig=await evaluate("JSON.parse(document.getElementById('map-config').textContent).page");
+  const frameURL=new URL(appConfig);frameURL.hash='apple-map-only';
+  assert.equal(await evaluate("document.querySelector('.apple-frame')?.src"),frameURL.href);
+  await until(() => evaluate("/unavailable/i.test(document.querySelector('.notice-title').textContent)"), 'offline map warning');
+  assert.match(await evaluate("document.querySelector('.apple-link').href"),/^https:\/\/maps\.apple\.com\/frame\?center=/);
   await click('#origin-open');
   await until(() => visible('#airport-query'), 'airport search');
   await evaluate(`{const input=document.querySelector('#airport-query'); input.value='BOS'; input.dispatchEvent(new Event('input',{bubbles:true}));}`);
@@ -88,7 +91,7 @@ try {
   await command('Input.dispatchKeyEvent', {type:'keyDown', key:'Enter', code:'Enter', windowsVirtualKeyCode:13, text:'\r', unmodifiedText:'\r'});
   await command('Input.dispatchKeyEvent', {type:'keyUp', key:'Enter', code:'Enter', windowsVirtualKeyCode:13});
   await until(() => evaluate("document.querySelector('#from-code')?.textContent === 'BOS'"), 'keyboard airport selection');
-  await click('#map-fit');
+  assert.match(await evaluate("document.querySelector('.apple-link').textContent"), /BOS/);
   await sleep(800);
   await shot('windows-departure');
   await click('#start');
@@ -110,8 +113,13 @@ try {
   await click('#end'); await click('#confirm-end'); await click('#log-open');
   await until(() => visible('#log-dialog'), 'flight log');
   await until(() => evaluate("/BOS/.test(document.querySelector('#log-list')?.innerText || '')"), 'saved Boston flight');
+  await shot('windows-flight-log');
   const ax = await command('Accessibility.getFullAXTree');
   assert.ok(ax.nodes.some(n => n.role?.value === 'dialog' && n.name?.value === 'Flight log'), 'Log dialog should have an accessible name');
+  await click('#log-list button');
+  await until(() => visible('#log-map'), 'selected saved route');
+  assert.equal(await evaluate("document.querySelector('#log-map .apple-frame')?.src"),frameURL.href);
+  assert.match(await evaluate("document.querySelector('#log-map .dest-link').textContent"),/CDG/);
   await evaluate("document.getElementById('log-dialog').close()");
   await click('#start');
   // Simulate reopening after the scheduled landing, using the isolated test profile.
@@ -122,7 +130,8 @@ try {
   assert.equal(await evaluate("document.querySelectorAll('#log-list .log-row').length"), 2);
   assert.match(await evaluate("document.getElementById('log-list').textContent"), /Arrived/);
   assert.deepEqual(failures, [], 'Browser runtime errors');
-  assert.deepEqual(requests, [], 'The offline edition made a network request');
+  assert.ok(requests.every(url => url.split('#')[0] === appConfig),'Local file attempted a request outside the configured map bridge');
+  console.log('Verified the pinned map bridge, Apple Maps external links and the no-network path.');
   console.log('Passed launch, takeoff, pause, reload, resume, early ending, scheduled landing and logbook in an isolated offline session.');
 } finally {
   ws?.close(); proc.kill();

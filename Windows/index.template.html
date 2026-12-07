@@ -12,12 +12,7 @@
 </defs></svg>
 <header><div class="brand"><svg aria-hidden="true"><use href="#i-jet"/></svg> Locked In Flight</div><div class="header-right"><span class="edition">PORTABLE EDITION</span><button id="log-open" class="outline"><svg aria-hidden="true"><use href="#i-log"/></svg> Flight log</button></div></header>
 <main>
-<section class="atlas" aria-label="Interactive flight globe">
-<div id="map" role="group" tabindex="0" aria-label="Flight globe. Drag or use arrow keys to rotate. Use plus and minus to zoom. Select airports with the route controls."><canvas id="earth" aria-hidden="true"></canvas><canvas id="overlay" aria-hidden="true"></canvas></div>
-<div class="map-top"><div class="map-kicker"><span class="ring"></span><span id="map-label">ROUTE PREVIEW</span></div><div class="map-kicker" id="compass">N ↑</div></div>
-<div class="map-toolbar" aria-label="Map controls"><button id="map-plus" aria-label="Zoom in" title="Zoom in">+</button><button id="map-minus" aria-label="Zoom out" title="Zoom out">−</button><button id="map-fit" aria-label="Fit route" title="Fit route"><svg aria-hidden="true"><use href="#i-locate"/></svg></button><button id="map-world" aria-label="Show entire globe" title="Show entire globe"><svg aria-hidden="true"><use href="#i-globe"/></svg></button></div>
-<div class="map-caption"><span>EARTH IMAGERY</span> NASA Blue Marble</div>
-</section>
+<section class="atlas" id="flight-atlas" aria-label="Flight map"></section>
 <aside aria-label="Flight controls">
 <div class="eyebrow"><span class="rule"></span><span id="panel-label">DEPARTURE BOARD</span></div>
 <h1 id="panel-title">Flight deck</h1>
@@ -34,8 +29,8 @@
 </aside>
 </main>
 <dialog id="airport-dialog" aria-labelledby="airport-title"><div class="dialog-pad"><div class="dialog-top"><div class="eyebrow"><span class="rule"></span>AIRPORT DIRECTORY</div><button class="close" type="button" aria-label="Close airport search" data-close>×</button></div><h2 id="airport-title">Choose departure</h2><label class="sr" for="airport-query">Search airports by city, airport or IATA code</label><input id="airport-query" class="search" type="search" placeholder="Search city, airport or IATA code" autocomplete="off"><button id="nearest" class="outline small">Find nearby airports</button><div class="search-status" id="airport-status" role="status"></div><div id="airport-results" class="results"></div></div></dialog>
-<dialog id="log-dialog" aria-labelledby="log-title"><div class="dialog-pad"><div class="dialog-top"><div class="eyebrow"><span class="rule"></span>FLIGHT RECORDS</div><button class="close" data-close type="button" aria-label="Close flight log">×</button></div><h2 id="log-title">Flight log</h2><p class="intro">Your sessions on this device.</p><div id="log-list" class="results"></div></div></dialog>
+<dialog id="log-dialog" aria-labelledby="log-title"><div class="dialog-pad"><div class="dialog-top"><div class="eyebrow"><span class="rule"></span>FLIGHT RECORDS</div><button class="close" data-close type="button" aria-label="Close flight log">×</button></div><h2 id="log-title">Flight log</h2><p class="intro">Your sessions on this device.</p><div id="log-list" class="results"></div><section id="log-map" class="atlas log-map" aria-label="Selected flight map" hidden></section></div></dialog>
 <dialog id="end-dialog" aria-labelledby="end-title"><div class="dialog-pad"><div class="eyebrow"><span class="rule"></span>EARLY ARRIVAL</div><h2 id="end-title">End this flight?</h2><p class="intro">The time you have spent focusing will be saved in your flight log.</p><div class="dialog-actions"><button class="outline" data-close>Keep flying</button><button id="confirm-end" class="primary">End and save</button></div></div></dialog>
 <p id="status" role="status" class="sr"></p>
-<script type="application/json" id="catalog">/*%AIRPORTS%*/</script><img id="earth-source" alt="" hidden src="data:image/jpeg;base64,/*%EARTH%*/">
-<script>/*%ENGINE%*/</script><script>/*%GLOBE%*/</script><script>/*%APP%*/</script></body></html>
+<script type="application/json" id="catalog">/*%AIRPORTS%*/</script><script type="application/json" id="map-config">/*%MAP_CONFIG%*/</script>
+<script>/*%ENGINE%*/</script><script>/*%MAP%*/</script><script>/*%APP%*/</script></body></html>

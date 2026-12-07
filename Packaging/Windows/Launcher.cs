@@ -6,9 +6,9 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Locked In Flight")]
-[assembly: AssemblyDescription("An offline study flight timer")]
+[assembly: AssemblyDescription("A study flight timer with Apple Maps")]
 [assembly: AssemblyProduct("Locked In Flight")]
-[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
 
 internal static class Launcher
 {

@@ -1,0 +1,48 @@
+name: Publish Apple Maps flight deck
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Windows/**'
+      - 'Sources/LockedInFlight/Resources/airports.json'
+      - '.github/workflows/apple-maps.yml'
+permissions: {}
+concurrency:
+  group: flight-deck-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the web flight deck
+        run: |
+          python3 Windows/build.py --output-dir site --filename index.html
+          if [ -z "$MAPKIT_JS_TOKEN" ]; then
+            echo "MapKit JS has no deployment token. The live map requires a public browser token. The timer, local log and Apple Maps links are available." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "A public MapKit JS token was included for Apple authorization." >> "$GITHUB_STEP_SUMMARY"
+          fi
+        env:
+          # A public, domain-restricted MapKit JS token. Never use a private signing key.
+          MAPKIT_JS_TOKEN: ${{ vars.MAPKIT_JS_TOKEN }}
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the HTTPS flight deck and map view
+        id: deployment
+        uses: actions/deploy-pages@v4

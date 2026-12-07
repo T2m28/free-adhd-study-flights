@@ -4,7 +4,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $out = [IO.Path]::GetFullPath($OutDir)
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 & python (Join-Path $root 'Windows/build.py') --output-dir $out
-if ($LASTEXITCODE -ne 0) { throw 'The offline page could not be built.' }
+if ($LASTEXITCODE -ne 0) { throw 'The flight deck could not be built.' }
 $page = Join-Path $out 'Locked In Flight.html'
 $exe = Join-Path $out 'Locked-In-Flight-Windows.exe'
 $csc = @("$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe", "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe") |
