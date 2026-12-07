@@ -5,9 +5,80 @@ import QuartzCore
 import Network
 import simd
 
-enum FlightMapPreference {
-    static let key = "flightUseAppleMaps"
-    static let defaultValue = true
+/// The same MapKit view stays mounted when the network is unavailable, so cached
+/// imagery, the camera, route overlays, and the session clock remain usable.
+@MainActor final class AppleMapAvailability: ObservableObject {
+    @Published private(set) var message: String?
+    private var monitor: NWPathMonitor?
+    private var pendingFailure: DispatchWorkItem?
+    private var disconnected = false
+    private var failed = false
+
+    func start() {
+        guard monitor == nil else { return }
+        let path = NWPathMonitor()
+        monitor = path
+        path.pathUpdateHandler = { [weak self, weak path] update in
+            let disconnected = update.status == .unsatisfied
+            DispatchQueue.main.async { [weak self, weak path] in
+                guard let self, let path, self.monitor === path else { return }
+                self.disconnected = disconnected
+                self.updateMessage()
+            }
+        }
+        path.start(queue: DispatchQueue(label: "LockedInFlight.MapNetwork"))
+    }
+    func stop() {
+        monitor?.cancel()
+        monitor = nil
+        pendingFailure?.cancel()
+        pendingFailure = nil
+        failed = false
+        disconnected = false
+        updateMessage()
+    }
+    func didFail(_ error: Error) {
+        let error = error as NSError
+        guard error.code != NSURLErrorCancelled, error.code != NSUserCancelledError,
+              !failed, pendingFailure == nil else { return }
+        // A fast pan can produce a failure immediately followed by a successful render.
+        let work = DispatchWorkItem { [weak self] in
+            self?.pendingFailure = nil
+            self?.failed = true
+            self?.updateMessage()
+        }
+        pendingFailure = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+    func didRender() {
+        pendingFailure?.cancel()
+        pendingFailure = nil
+        failed = false
+        updateMessage()
+    }
+    private func updateMessage() {
+        let text = disconnected ? "No connection · Apple Maps may show cached areas"
+            : failed ? "Apple Maps couldn’t load this area." : nil
+        if message != text { message = text }
+    }
+}
+
+struct AppleMapPanel<Content: View>: View {
+    @StateObject private var availability = AppleMapAvailability()
+    @ViewBuilder let content: (AppleMapAvailability) -> Content
+
+    var body: some View {
+        content(availability)
+            .overlay(alignment: .top) {
+                if let message = availability.message {
+                    Text(message).font(.caption).padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.top, 8).allowsHitTesting(false)
+                }
+            }
+            .onAppear { availability.start() }
+            .onDisappear { availability.stop() }
+    }
 }
 
 enum MapDisplayMode: String, CaseIterable {
@@ -64,127 +135,22 @@ struct FlightMap: View {
     var onWindowPan: ((Double) -> Void)? = nil
     let onAirport: (Airport) -> Void
 
-    var body: some View { FlightMapSurface(plan: self) }
-}
-
-private struct FlightMapSurface: View {
-    let plan: FlightMap
-    @AppStorage(FlightMapPreference.key) private var useAppleMaps = FlightMapPreference.defaultValue
-
     var body: some View {
-        if useAppleMaps {
-            AppleFlightMap(plan: plan)
-        } else {
-            LocalFlightMap(plan: plan)
-        }
+        AppleMapPanel { availability in AppleFlightMap(plan: self, availability: availability) }
     }
 }
 
 private struct AppleFlightMap: NSViewRepresentable {
     let plan: FlightMap
-    func makeNSView(context: Context) -> FlightChart { FlightChart(frame: .zero) }
+    let availability: AppleMapAvailability
+    func makeNSView(context: Context) -> FlightChart {
+        let chart = FlightChart(frame: .zero)
+        chart.availability = availability
+        return chart
+    }
     func updateNSView(_ view: FlightChart, context: Context) { view.configure(plan) }
 
     static func dismantleNSView(_ view: FlightChart, coordinator: Void) { view.stop() }
-}
-
-// The local branch owns only an on-device globe. Apple's view and network monitor
-// are constructed exclusively by AppleFlightMap after explicit opt-in.
-private struct LocalFlightMap: NSViewRepresentable {
-    let plan: FlightMap
-    func makeNSView(context: Context) -> LocalFlightGlobe { LocalFlightGlobe(frame: .zero) }
-    func updateNSView(_ view: LocalFlightGlobe, context: Context) { view.update(plan) }
-    static func dismantleNSView(_ view: LocalFlightGlobe, coordinator: Void) { view.stop() }
-}
-
-private final class LocalFlightGlobe: OfflineGlobe, FlightZoomTarget {
-    private var current: FlightMap?
-    private var track: AirRouteGeometry?
-    private var frameLink: CADisplayLink?
-    private var heldZoom: (direction: Int, start: CFTimeInterval, scale: Double)?
-    var supportsWindowView: Bool { false }
-
-    func update(_ plan: FlightMap) {
-        let old = current
-        let changed = old?.origin.code != plan.origin.code || old?.destination.code != plan.destination.code
-        if changed { track = AirRouteGeometry(from: plan.origin, to: plan.destination) }
-        if old?.zoomControl !== plan.zoomControl, let control = old?.zoomControl, control.chart === self {
-            control.chart = nil
-            control.refreshWindowViewAvailability()
-        }
-        let reframe = changed || old?.resetID != plan.resetID || old?.followPlane != plan.followPlane ||
-            (old?.progress == nil) != (plan.progress == nil)
-        current = plan
-        configure(plan, route: track, recenter: reframe)
-        if let motion = plan.motion, !plan.paused { fraction = motion.fraction(at: CACurrentMediaTime()) }
-        if reframe && plan.followPlane && plan.progress != nil { zoomToAircraft() }
-        plan.zoomControl?.chart = self
-        plan.zoomControl?.refreshWindowViewAvailability()
-        if old == nil {
-            DispatchQueue.main.async { [weak self] in self?.current?.onWindowViewChange?(0) }
-        }
-        updateFrames()
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        if window == nil { heldZoom = nil }
-        updateFrames()
-    }
-
-    func stop() {
-        if let control = current?.zoomControl, control.chart === self {
-            control.chart = nil
-            control.refreshWindowViewAvailability()
-        }
-        current = nil
-        heldZoom = nil
-        updateFrames()
-    }
-
-    func zoomToAircraft() {
-        if let point = track?.point(at: fraction) { follow(point) }
-    }
-
-    func zoomToWindow() {}
-
-    func beginZoom(_ direction: Int) {
-        guard direction != 0 else { return }
-        heldZoom = (direction, CACurrentMediaTime(), zoom)
-        updateFrames()
-    }
-
-    func endZoom() {
-        applyHeldZoom(at: CACurrentMediaTime())
-        heldZoom = nil
-        updateFrames()
-    }
-
-    func nudgeZoom(_ direction: Int) { applyZoom(exp(Double(direction) * 0.1)) }
-
-    private func applyHeldZoom(at time: CFTimeInterval) {
-        guard let heldZoom else { return }
-        let amount = Double(heldZoom.direction) * 1.4 * min(10, max(0, time - heldZoom.start))
-        applyZoom(heldZoom.scale * exp(amount) / zoom)
-    }
-
-    private func updateFrames() {
-        guard window != nil && (heldZoom != nil || (current?.motion != nil && current?.paused == false)) else {
-            frameLink?.invalidate()
-            frameLink = nil
-            return
-        }
-        guard frameLink == nil else { return }
-        let link = displayLink(target: self, selector: #selector(frame(_:)))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30)
-        link.add(to: .main, forMode: .common)
-        frameLink = link
-    }
-
-    @objc private func frame(_ link: CADisplayLink) {
-        if let clock = current?.motion, current?.paused == false { fraction = clock.fraction(at: link.targetTimestamp) }
-        applyHeldZoom(at: link.targetTimestamp)
-    }
 }
 
 private final class AirportMark: NSObject, MKAnnotation {
@@ -282,17 +248,13 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
     private let nativeTrack = NativeFlightTrack()
     private var handoff: DispatchWorkItem?
     private var updatingArtwork = false
-    private let offline = OfflineGlobe(frame: .zero)
-    private var monitor: NWPathMonitor?
+    fileprivate weak var availability: AppleMapAvailability?
     private var frameLink: CADisplayLink?
     private var zoomMotion: ZoomMotion?
     private var heldZoom: (direction: Double, start: TimeInterval, distance: Double)?
     private var pendingGestureDistance: Double?
     private var pins: [String: AirportMark] = [:]
     private var pendingPinRefresh: DispatchWorkItem?
-    private var isOffline = false
-    private var networkAvailable = true
-    private var pendingOfflineFallback: DispatchWorkItem?
     fileprivate var plan: FlightMap?
     fileprivate var route: AirRouteGeometry?
     fileprivate private(set) var fraction = 0.0
@@ -323,24 +285,8 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
         map.appearance = NSAppearance(named: .darkAqua)
         addSubview(map)
         windowLook.isEnabled = false
-        offline.isHidden = true
-        offline.onZoom = { [weak self] factor, precise in self?.zoom(by: factor, direct: precise) }
-        offline.onZoomEnd = { [weak self] in self?.finishGesture() }
-        addSubview(offline)
         artwork.chart = self
         addSubview(artwork)
-        let monitor = NWPathMonitor()
-        monitor.pathUpdateHandler = { [weak self] path in
-            let connected = path.status != .unsatisfied
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.networkAvailable = connected
-                if !connected { self.showOffline(true) }
-                else if self.isOffline { self.showOffline(false); self.fitRoute() }
-            }
-        }
-        self.monitor = monitor
-        monitor.start(queue: DispatchQueue(label: "LockedInFlight.MapNetwork"))
     }
 
     required init?(coder: NSCoder) { nil }
@@ -368,7 +314,6 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
     override func layout() {
         super.layout()
         map.frame = bounds
-        offline.frame = bounds
         artwork.frame = bounds
         guard bounds.width > 30, bounds.height > 30 else { return }
         if framingNeeded || (previousSize == .zero && plan != nil) {
@@ -381,9 +326,6 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
     }
 
     func stop() {
-        monitor?.cancel()
-        pendingOfflineFallback?.cancel()
-        pendingOfflineFallback = nil
         pendingPinRefresh?.cancel()
         handoff?.cancel()
         frameLink?.invalidate()
@@ -408,10 +350,10 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
         return plan.followPlane && plan.progress != nil && plan.mode != .globe
     }
 
-    fileprivate var supportsWindowView: Bool { isFollowing && !isOffline }
+    fileprivate var supportsWindowView: Bool { isFollowing }
 
     private func handleZoomEvent(_ event: NSEvent) -> Bool {
-        guard !isOffline, let window, event.window === window, let content = window.contentView else { return false }
+        guard let window, event.window === window, let content = window.contentView else { return false }
         let location = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
         guard let target = content.hitTest(location), target === map || target.isDescendant(of: map) else { return false }
         if windowLook.handleHorizontalScroll(event) { return true }
@@ -453,14 +395,13 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
     }
 
     private var currentZoomDistance: Double {
-        if isOffline { return 1 / offline.zoom }
         // A pitched camera looks ahead. Its slant range is independent of the chosen zoom.
         if isFollowing, let followDistance { return followDistance }
         return map.camera.centerCoordinateDistance
     }
 
     private func clampedDistance(_ value: Double) -> Double {
-        let range = isOffline ? (1.0 / 6 ... 1.0 / 0.55) : (80.0 ... 40_000_000)
+        let range = 80.0 ... 40_000_000
         return min(range.upperBound, max(range.lowerBound, value))
     }
 
@@ -584,7 +525,6 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
             map.isZoomEnabled = freeCamera
         }
         let visibilityChanged = old?.hideDestination != current.hideDestination
-        offline.configure(current, route: route, recenter: routeChanged || cameraChanged || styleChanged || visibilityChanged)
         if styleChanged || routeChanged || cameraChanged || flightChanged || visibilityChanged {
             cancelZoom()
             lastFollowPoint = nil
@@ -624,20 +564,6 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
             config.pointOfInterestFilter = .includingAll
             map.preferredConfiguration = config
         }
-    }
-
-    private func showOffline(_ visible: Bool) {
-        pendingOfflineFallback?.cancel()
-        pendingOfflineFallback = nil
-        guard visible != isOffline else { return }
-        cancelZoom()
-        isOffline = visible
-        plan?.zoomControl?.refreshWindowViewAvailability()
-        offline.isHidden = !visible
-        if visible { setWindowViewBlend(0) }
-        else if isFollowing { updateFollow(force: true) }
-        refreshArtwork()
-        offline.needsDisplay = true
     }
 
     private func fitRoute(animated: Bool = false) {
@@ -750,7 +676,7 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
     }
 
     private func updateFollow(force: Bool) {
-        guard !isOffline, let plan, plan.progress != nil, plan.followPlane, plan.mode != .globe, let route else { return }
+        guard let plan, plan.progress != nil, plan.followPlane, plan.mode != .globe, let route else { return }
         let p = fraction
         let coordinate = route.point(at: p)
         // The initial framing shows roughly 7 km. Subsequent tracking retains the user's scale.
@@ -830,15 +756,12 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
         } else {
             updateFollow(force: false)
         }
-        if isOffline { offline.fraction = fraction }
-        else { refreshArtwork() }
+        refreshArtwork()
         if zooming && !isZooming { updateFrameLink() }
     }
 
     private func applyZoom(_ distance: Double, anchor: (coordinate: CLLocationCoordinate2D, point: CGPoint)? = nil) {
-        if isOffline {
-            offline.applyZoom(1 / (offline.zoom * distance))
-        } else if isFollowing {
+        if isFollowing {
             followDistance = distance
             updateFollow(force: true)
             if windowViewBlend == 0 { followDistance = map.camera.centerCoordinateDistance }
@@ -855,7 +778,7 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
         guard !updatingArtwork, let plan, let route else { return }
         updatingArtwork = true
         defer { updatingArtwork = false }
-        let enabled = !isOffline && windowViewBlend == 0 && (!isFollowing || map.camera.centerCoordinateDistance >= 180_000)
+        let enabled = windowViewBlend == 0 && (!isFollowing || map.camera.centerCoordinateDistance >= 180_000)
         let enteringNative = enabled && !nativeTrack.installed
         nativeTrack.update(map: map, view: artwork, route: route, plan: plan, fraction: fraction, enabled: enabled)
         if enteringNative && isFollowing && !artwork.isHidden {
@@ -873,7 +796,7 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
             handoff = nil
         }
         let nativeRoute = enabled && handoff == nil
-        artwork.isHidden = isOffline || windowViewBlend == 1 || (nativeRoute && plan.progress == nil)
+        artwork.isHidden = windowViewBlend == 1 || (nativeRoute && plan.progress == nil)
         if !artwork.isHidden { artwork.update(nativeRoute: nativeRoute, jet: nativeTrack.jet) }
     }
 
@@ -964,22 +887,11 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
     }
 
     func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: Error) {
-        let e = error as NSError
-        guard e.code != NSURLErrorCancelled, e.code != NSUserCancelledError,
-              networkAvailable, !isOffline, pendingOfflineFallback == nil else { return }
-        // During a rapid camera or imagery change, a tile request can fail just before
-        // its replacement renders. Keep the viewer and its zoom animation alive while
-        // MapKit recovers. A lost network path still activates the offline globe immediately.
-        let work = DispatchWorkItem { [weak self] in
-            self?.pendingOfflineFallback = nil
-            self?.showOffline(true)
-        }
-        pendingOfflineFallback = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
+        availability?.didFail(error)
     }
 
     func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
-        if fullyRendered && networkAvailable { showOffline(false) }
+        if fullyRendered { availability?.didRender() }
         refreshArtwork()
     }
 }

@@ -15,14 +15,12 @@ fi
 common_flags=(-O -swift-version 5 -parse-as-library -sdk "$sdk_path")
 compiler_flags=("${common_flags[@]}" -target "$(uname -m)-apple-macos14.0")
 copy_resources() {
-  cp "$source_dir"/Resources/{airports.json,runways.json,Earth.jpg,CabinWindowFrame.png} "$1/"
+  cp "$source_dir"/Resources/{airports.json,runways.json,CabinWindowFrame.png} "$1/"
 }
 
 if [[ "${1:-}" == --test ]]; then
-  test_apple_maps=false
   case "${2:-}" in
-    --apple-maps) test_apple_maps=true ;;
-    "") ;;
+    --apple-maps|"") ;; # Accepted for compatibility with the earlier test command.
     *) print -u2 "Unknown test option: $2"; exit 2 ;;
   esac
   run_check() {
@@ -30,17 +28,13 @@ if [[ "${1:-}" == --test ]]; then
     shift
     print "Running $check…"
     "$swift_compiler" "${compiler_flags[@]}" "$@" "Tests/$check.swift" -o "$build_dir/$check"
-    if [[ "$check" == LocalMapCheck && "$test_apple_maps" == true ]]; then
-      "$build_dir/$check" --switch
-    else
-      "$build_dir/$check"
-    fi
+    "$build_dir/$check"
   }
   copy_resources "$build_dir"
   model_sources=("$source_dir"/{AirRouteGeometry,FlightModel}.swift)
   run_check ModelCheck "${model_sources[@]}"
   run_check FlightAudioCheck "${model_sources[@]}" "$source_dir/FlightAudio.swift"
-  run_check LocalMapCheck "${model_sources[@]}" "$source_dir"/{WindowLookGesture,FlightMap,FlightLogRouteMap,OfflineGlobe}.swift
+  run_check AppleMapCheck "${model_sources[@]}" "$source_dir"/{WindowLookGesture,FlightMap,FlightLogRouteMap}.swift
   exit 0
 fi
 

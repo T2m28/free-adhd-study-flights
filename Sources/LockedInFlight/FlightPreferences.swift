@@ -180,15 +180,13 @@ final class FlightNotifications: ObservableObject {
 
 struct FlightPreferences: View {
     @ObservedObject var notifications: FlightNotifications
-    @AppStorage(FlightMapPreference.key) private var useAppleMaps = FlightMapPreference.defaultValue
     @AppStorage("flightKeepDisplayAwake") private var keepAwake = false
     @AppStorage("flightDistanceUnit") private var unit = FlightDistanceUnit.kilometers
 
     var body: some View {
         Form {
             Section("Maps") {
-                Toggle("Use Apple Maps online", isOn: $useAppleMaps)
-                Text("Apple Maps downloads maps and satellite imagery for the area in view. Turn it off to use the offline globe. Your flight log stays on this Mac.")
+                Text("Apple Maps provides the maps and satellite imagery throughout the app. It needs an internet connection to load new areas. Your flight log stays on this Mac.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Section("During the flight") {

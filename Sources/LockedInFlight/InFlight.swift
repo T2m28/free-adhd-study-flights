@@ -8,7 +8,6 @@ struct InFlightView: View {
     var outputNotice: String?
     var openLogbook: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(FlightMapPreference.key) private var useAppleMaps = FlightMapPreference.defaultValue
     @AppStorage("flightDistanceUnit") private var unit = FlightDistanceUnit.kilometers
     @State private var mode: MapDisplayMode = .standard
     @State private var following = true
@@ -43,12 +42,6 @@ struct InFlightView: View {
                 wantsWindowView = false
                 zoomControl.openWindowView()
             }
-        }
-        .onChange(of: useAppleMaps) {
-            wantsWindowView = false
-            windowBlend = 0
-            windowPan = 0
-            panMotion?.cancel()
         }
         .onChange(of: lookingOutside) { _, active in
             if !active {
@@ -124,25 +117,23 @@ struct InFlightView: View {
                             resetID += 1
                         }
                     }
-                    if useAppleMaps {
-                        cameraButton("rectangle.portrait", title: "Open window view (beta)", active: lookingOutside) {
-                            enterWindowView()
-                        }
-                        .accessibilityHint("Zoom all the way in to open the window view.")
-                        .overlay(alignment: .leading) {
-                            Text(lookingOutside ? "Window view · Beta" : "Beta")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 7).padding(.vertical, 3)
-                                .background(Palette.night.opacity(0.9), in: Capsule())
-                                .fixedSize()
-                                .padding(.trailing, 7)
-                                .frame(width: 0, alignment: .trailing)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        }
-                        .disabled(following && !zoomControl.canOpenWindowView)
+                    cameraButton("rectangle.portrait", title: "Open window view (beta)", active: lookingOutside) {
+                        enterWindowView()
                     }
+                    .accessibilityHint("Zoom all the way in to open the window view.")
+                    .overlay(alignment: .leading) {
+                        Text(lookingOutside ? "Window view · Beta" : "Beta")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Palette.night.opacity(0.9), in: Capsule())
+                            .fixedSize()
+                            .padding(.trailing, 7)
+                            .frame(width: 0, alignment: .trailing)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    .disabled(following && !zoomControl.canOpenWindowView)
                 }.padding(2).background(.ultraThinMaterial, in: Capsule())
                     .background(.black.opacity(0.35), in: Capsule())
                     .overlay(Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.7))
@@ -150,16 +141,7 @@ struct InFlightView: View {
                     .popover(isPresented: $styles, arrowEdge: .leading) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Map view").font(.headline).padding(.bottom, 4)
-                            if !useAppleMaps {
-                                Text("The offline globe is stored on your Mac.")
-                                    .font(.callout).foregroundStyle(.secondary)
-                                Text("Enable Apple Maps to download satellite imagery for this area and use the window view (beta).")
-                                    .font(.callout).foregroundStyle(.secondary)
-                                Button("Enable Apple Maps") {
-                                    useAppleMaps = true
-                                    styles = false
-                                }
-                            } else if model.isSurpriseFlight {
+                            if model.isSurpriseFlight {
                                 Text("Surprise flights show satellite imagery with place names hidden.")
                                     .font(.callout).foregroundStyle(.secondary)
                             } else {
@@ -172,14 +154,14 @@ struct InFlightView: View {
                                         styles = false
                                     } label: {
                                         HStack {
-                                            Text(value == .standard ? "Apple Maps · Standard" : value == .satellite ? "Apple Maps · Satellite" : "Globe")
+                                            Text(value == .standard ? "Apple Maps · Standard" : value == .satellite ? "Apple Maps · Satellite" : "Apple Maps · Globe")
                                             Spacer()
                                             if value == mode { Image(systemName: "checkmark") }
                                         }.contentShape(Rectangle()).padding(.vertical, 5)
                                     }.buttonStyle(.plain)
                                 }
                             }
-                            if useAppleMaps && !lookingOutside && (!following || zoomControl.canOpenWindowView) {
+                            if !lookingOutside && (!following || zoomControl.canOpenWindowView) {
                                 Divider()
                                 Button {
                                     styles = false

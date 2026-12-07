@@ -86,54 +86,95 @@ struct FlightLogRouteMap: View {
     }
 
     let overview: Overview
-    @AppStorage(FlightMapPreference.key) private var useAppleMaps = FlightMapPreference.defaultValue
 
     var body: some View {
         if overview.airports.isEmpty {
             Text("Your route will appear here after your first landing.")
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if !useAppleMaps {
-            LocalLogGlobe(overview: overview)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
-                .accessibilityLabel("Offline route map of completed flights")
         } else {
-            Map(initialPosition: .rect(overview.bounds), interactionModes: [.pan, .zoom]) {
-                ForEach(overview.tracks) { track in
-                    ForEach(track.segments.indices, id: \.self) { index in
-                        MapPolyline(coordinates: track.segments[index]).stroke(.black.opacity(0.7), lineWidth: 2)
-                    }
-                }
-                ForEach(overview.airports) { airport in
-                    Annotation(airport.code, coordinate: airport.coordinate) {
-                        Circle().fill(.white)
-                            .overlay(Circle().stroke(.black, lineWidth: 2)).frame(width: 8, height: 8)
-                            .accessibilityLabel(airport.displayCity + " · " + airport.code)
-                    }
-                }
-            }
-            .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
-            .clipShape(RoundedRectangle(cornerRadius: 9))
-            .accessibilityLabel("Route map of completed flights")
+            AppleMapPanel { availability in NativeLogMap(overview: overview, availability: availability) }
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .accessibilityLabel("Apple Maps route map of completed flights")
         }
     }
 }
 
-private struct LocalLogGlobe: NSViewRepresentable {
+private final class LogMapView: MKMapView {
+    // SwiftUI can supply the route before the native map has its final size.
+    var pendingBounds: MKMapRect?
+    func fitOverviewIfPossible() {
+        guard let rect = pendingBounds, bounds.width > 20, bounds.height > 20 else { return }
+        pendingBounds = nil
+        setVisibleMapRect(rect, animated: false)
+    }
+    override func layout() {
+        super.layout()
+        fitOverviewIfPossible()
+    }
+}
+
+private struct NativeLogMap: NSViewRepresentable {
     let overview: FlightLogRouteMap.Overview
+    let availability: AppleMapAvailability
 
-    final class Coordinator { var routeIDs: [String]? }
+    @MainActor final class Coordinator: NSObject, MKMapViewDelegate {
+        weak var availability: AppleMapAvailability?
+        var routeIDs: [String]?
+        func mapView(_ map: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
+            let renderer = MKPolylineRenderer(polyline: line)
+            renderer.strokeColor = .labelColor
+            renderer.lineWidth = 2
+            return renderer
+        }
+        func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            guard let airport = annotation as? MKPointAnnotation else { return nil }
+            let marker = (map.dequeueReusableAnnotationView(withIdentifier: "logAirport") as? MKMarkerAnnotationView)
+                ?? MKMarkerAnnotationView(annotation: airport, reuseIdentifier: "logAirport")
+            marker.annotation = airport
+            marker.glyphImage = NSImage(systemSymbolName: "airplane", accessibilityDescription: nil)
+            marker.markerTintColor = .darkGray
+            marker.titleVisibility = .visible
+            marker.canShowCallout = true
+            return marker
+        }
+        func mapViewDidFailLoadingMap(_ map: MKMapView, withError error: Error) { availability?.didFail(error) }
+        func mapViewDidFinishRenderingMap(_ map: MKMapView, fullyRendered: Bool) { if fullyRendered { availability?.didRender() } }
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator() }
-    func makeNSView(context: Context) -> OfflineGlobe { OfflineGlobe(frame: .zero) }
-
-    func updateNSView(_ view: OfflineGlobe, context: Context) {
+    func makeNSView(context: Context) -> LogMapView {
+        let map = LogMapView(frame: .zero)
+        context.coordinator.availability = availability
+        map.delegate = context.coordinator
+        let config = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+        config.pointOfInterestFilter = .excludingAll
+        map.preferredConfiguration = config
+        map.showsCompass = false
+        map.showsZoomControls = false
+        map.isPitchEnabled = false
+        map.isRotateEnabled = false
+        return map
+    }
+    func updateNSView(_ map: LogMapView, context: Context) {
         let ids = overview.tracks.map(\.id)
         guard context.coordinator.routeIDs != ids else { return }
         context.coordinator.routeIDs = ids
-        let box = overview.bounds
-        let center = MKMapPoint(x: box.midX, y: box.midY).coordinate
-        let span = MKCoordinateRegion(box).span
-        view.configureHistory(tracks: overview.tracks.flatMap(\.segments), airports: overview.airports,
-                              center: center, widthInDegrees: max(span.latitudeDelta, span.longitudeDelta))
+        map.removeOverlays(map.overlays)
+        map.removeAnnotations(map.annotations)
+        for track in overview.tracks {
+            for segment in track.segments { map.addOverlay(MKPolyline(coordinates: segment, count: segment.count)) }
+        }
+        for airport in overview.airports {
+            let pin = MKPointAnnotation()
+            pin.coordinate = airport.coordinate
+            pin.title = airport.code
+            pin.subtitle = airport.displayCity
+            map.addAnnotation(pin)
+        }
+        map.pendingBounds = overview.bounds
+        map.fitOverviewIfPossible()
     }
+    static func dismantleNSView(_ map: LogMapView, coordinator: Coordinator) { map.delegate = nil }
 }

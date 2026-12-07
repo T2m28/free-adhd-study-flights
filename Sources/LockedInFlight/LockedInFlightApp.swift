@@ -119,7 +119,6 @@ struct FlightDeck: View {
     @AppStorage("flightSoundMuted") private var soundMuted = false
     @State private var airportEnd: AirportEnd?
     @State private var mapAirport: Airport?
-    @AppStorage(FlightMapPreference.key) private var useAppleMaps = FlightMapPreference.defaultValue
     @State private var mapMode: MapDisplayMode = .globe
     @State private var resetID = 0
     @StateObject private var zoomControl = MapZoomControl()
@@ -188,7 +187,7 @@ struct FlightDeck: View {
     private var mapControls: some View {
         VStack {
             HStack(alignment: .top) {
-                if useAppleMaps && !model.isSurpriseFlight {
+                if !model.isSurpriseFlight {
                     HStack(spacing: 2) {
                         ForEach([MapDisplayMode.globe, .satellite], id: \.self) { style in
                             Button { mapMode = style } label: {
