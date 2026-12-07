@@ -119,7 +119,7 @@ struct FlightDeck: View {
     @AppStorage("flightSoundMuted") private var soundMuted = false
     @State private var airportEnd: AirportEnd?
     @State private var mapAirport: Airport?
-    @AppStorage("flightUseAppleMaps") private var useAppleMaps = false
+    @AppStorage(FlightMapPreference.key) private var useAppleMaps = FlightMapPreference.defaultValue
     @State private var mapMode: MapDisplayMode = .globe
     @State private var resetID = 0
     @StateObject private var zoomControl = MapZoomControl()

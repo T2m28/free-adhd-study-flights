@@ -13,13 +13,13 @@ open "./Locked In Flight.app"
 
 Das Skript baut die App für die Architektur deines Macs und signiert sie lokal. Quellcode, Flughafenverzeichnis, Globus und Fensterrahmen liegen im Repository. Der Build benötigt weder Paketdownloads noch API-Schlüssel.
 
-Mit `./build.command --test` prüfst du Flugverlauf und Wiederherstellung, die offline berechnete Audioausgabe und den lokalen Globus. Die Tests laufen in einem temporären Verzeichnis mit eigenen Testdaten.
+Mit `./build.command --test` prüfst du Flugverlauf und Wiederherstellung, die offline berechnete Audioausgabe und den lokalen Globus. Die Tests laufen in einem temporären Verzeichnis mit eigenen Testdaten. Mit `./build.command --test --apple-maps` prüfst du zusätzlich die Standardkarte und den Wechsel zwischen Apple Karten und Offline-Globus. Dabei kann MapKit Kartendaten laden.
 
 ## Daten und Karten
 
 Flugbuch, laufender Timer und Einstellungen werden auf dem Mac in den App-Einstellungen von macOS (`UserDefaults`) gespeichert. Die App braucht kein Konto und betreibt keinen Server. Der Quellordner enthält keine persönlichen Flugeinträge.
 
-Standardmäßig zeigt die App den mitgelieferten Offline-Globus. Für detaillierte Karten und den Fensterblick (Beta) kannst du in den Einstellungen Apple Karten einschalten. Dann lädt MapKit Kartendaten für den sichtbaren Ausschnitt bei Apple. Die optionale Suche nach einem Flughafen in deiner Nähe nutzt nach deiner Freigabe die Ortungsdienste von macOS. [Apple Karten und Datenschutz](https://www.apple.com/legal/privacy/data/de/apple-maps/)
+Standardmäßig zeigt die App Apple Karten. MapKit lädt Kartendaten und Satellitenbilder für den sichtbaren Ausschnitt bei Apple, auch für den Fensterblick (Beta). Für den Offline-Betrieb kannst du „Apple Karten online verwenden“ in den Einstellungen ausschalten. Dann zeigt die App den mitgelieferten Globus. Die optionale Suche nach einem Flughafen in deiner Nähe nutzt nach deiner Freigabe die Ortungsdienste von macOS. [Apple Karten und Datenschutz](https://www.apple.com/legal/privacy/data/de/apple-maps/)
 
 ## Datenquellen
 

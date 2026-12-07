@@ -10,7 +10,9 @@ struct LocalMapCheck {
         let suite = "tests.lockedinflight.localmap." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
-        precondition(defaults.object(forKey: "flightUseAppleMaps") == nil)
+        let providerKey = "flightUseAppleMaps"
+        let checkAppleMaps = CommandLine.arguments.contains("--switch")
+        precondition(defaults.object(forKey: providerKey) == nil)
         precondition(Bundle.main.url(forResource: "Earth", withExtension: "jpg") != nil)
         let size = CGSize(width: 350, height: 245)
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless],
@@ -25,6 +27,9 @@ struct LocalMapCheck {
             host.layoutSubtreeIfNeeded()
         }
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        func checkNativeMap(_ message: String) {
+            precondition(descendants(host).contains { $0 is MKMapView }, message)
+        }
         func local() -> OfflineGlobe {
             let views = descendants(host)
             precondition(!views.contains { $0 is MKMapView || $0 is FlightChart }, "Local maps must never mount Apple's viewer.")
@@ -49,6 +54,18 @@ struct LocalMapCheck {
                       progress: progress, mode: .standard, followPlane: following, resetID: reset,
                       zoomControl: control, onAirport: { picked = $0 })
         }
+        let flight = FlightRecord(id: UUID(), origin: .stuttgart, destination: .innsbruck, date: Date(), minutes: 35,
+                                  seat: "12A", activity: nil)
+        func logMap() -> FlightLogRouteMap { FlightLogRouteMap(overview: .init(records: [flight])) }
+        if checkAppleMaps {
+            mount(plan())
+            checkNativeMap("A fresh installation must show Apple Maps when selecting airports.")
+            mount(logMap())
+            checkNativeMap("A fresh installation must show Apple Maps in the flight log.")
+            precondition(defaults.persistentDomain(forName: suite)?[providerKey] == nil)
+        }
+        // The normal test suite is offline, regardless of the app's initial map preference.
+        defaults.set(false, forKey: providerKey)
         mount(plan())
         var globe = local()
         _ = render(globe)
@@ -77,17 +94,20 @@ struct LocalMapCheck {
         precondition(local().zoom == 1, "Route overview must recenter the globe.")
         mount(plan(detail: true))
         _ = render(local())
-        let flight = FlightRecord(id: UUID(), origin: .stuttgart, destination: .innsbruck, date: Date(), minutes: 35,
-                                  seat: "12A", activity: nil)
-        mount(FlightLogRouteMap(overview: .init(records: [flight])))
+        mount(logMap())
         _ = render(local())
-        if CommandLine.arguments.contains("--switch") {
-            defaults.set(true, forKey: "flightUseAppleMaps")
+        if checkAppleMaps {
+            defaults.set(true, forKey: providerKey)
+            mount(logMap())
+            checkNativeMap("Re-enabling Apple Maps must update the flight log.")
             mount(plan())
-            precondition(descendants(host).contains { $0 is MKMapView })
-            defaults.set(false, forKey: "flightUseAppleMaps")
+            checkNativeMap("Re-enabling Apple Maps must update the departure map.")
+            defaults.set(false, forKey: providerKey)
             mount(plan())
             _ = render(local())
+            mount(logMap())
+            _ = render(local())
+            print("Apple Maps default and provider switching passed for the departure map and the flight log.")
         }
         print("Offline departure, pin selection, zoom, drag, flight tracking, overview and both log maps passed.")
     }

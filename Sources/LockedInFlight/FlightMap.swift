@@ -5,6 +5,11 @@ import QuartzCore
 import Network
 import simd
 
+enum FlightMapPreference {
+    static let key = "flightUseAppleMaps"
+    static let defaultValue = true
+}
+
 enum MapDisplayMode: String, CaseIterable {
     case globe, standard, satellite
 }
@@ -64,7 +69,7 @@ struct FlightMap: View {
 
 private struct FlightMapSurface: View {
     let plan: FlightMap
-    @AppStorage("flightUseAppleMaps") private var useAppleMaps = false
+    @AppStorage(FlightMapPreference.key) private var useAppleMaps = FlightMapPreference.defaultValue
 
     var body: some View {
         if useAppleMaps {

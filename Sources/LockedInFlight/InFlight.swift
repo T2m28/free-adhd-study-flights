@@ -8,7 +8,7 @@ struct InFlightView: View {
     var outputNotice: String?
     var openLogbook: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("flightUseAppleMaps") private var useAppleMaps = false
+    @AppStorage(FlightMapPreference.key) private var useAppleMaps = FlightMapPreference.defaultValue
     @AppStorage("flightDistanceUnit") private var unit = FlightDistanceUnit.kilometers
     @State private var mode: MapDisplayMode = .standard
     @State private var following = true

@@ -86,7 +86,7 @@ struct FlightLogRouteMap: View {
     }
 
     let overview: Overview
-    @AppStorage("flightUseAppleMaps") private var useAppleMaps = false
+    @AppStorage(FlightMapPreference.key) private var useAppleMaps = FlightMapPreference.defaultValue
 
     var body: some View {
         if overview.airports.isEmpty {

@@ -177,7 +177,7 @@ final class FlightNotifications: ObservableObject {
 
 struct FlightPreferences: View {
     @ObservedObject var notifications: FlightNotifications
-    @AppStorage("flightUseAppleMaps") private var useAppleMaps = false
+    @AppStorage(FlightMapPreference.key) private var useAppleMaps = FlightMapPreference.defaultValue
     @AppStorage("flightKeepDisplayAwake") private var keepAwake = false
     @AppStorage("flightDistanceUnit") private var unit = FlightDistanceUnit.kilometers
 
@@ -185,7 +185,7 @@ struct FlightPreferences: View {
         Form {
             Section("Karten") {
                 Toggle("Apple Karten online verwenden", isOn: $useAppleMaps)
-                Text("Standardmäßig nutzt die App den mitgelieferten Globus. Apple Karten lädt Karten und Satellitenbilder für die angezeigte Region von Apple. Dein Flugbuch bleibt auf diesem Mac.")
+                Text("Apple Karten lädt die Karten und Satellitenbilder für die angezeigte Region. Wenn du die Option ausschaltest, nutzt die App den mitgelieferten Offline-Globus. Dein Flugbuch bleibt auf diesem Mac.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Section("Während des Flugs") {

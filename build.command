@@ -18,12 +18,22 @@ copy_resources() {
 }
 
 if [[ "${1:-}" == --test ]]; then
+  test_apple_maps=false
+  case "${2:-}" in
+    --apple-maps) test_apple_maps=true ;;
+    "") ;;
+    *) print -u2 "Unbekannte Testoption: $2"; exit 2 ;;
+  esac
   run_check() {
     local check="$1"
     shift
     print "Prüfe $check …"
     "$swift_compiler" "${compiler_flags[@]}" "$@" "Tests/$check.swift" -o "$build_dir/$check"
-    "$build_dir/$check"
+    if [[ "$check" == LocalMapCheck && "$test_apple_maps" == true ]]; then
+      "$build_dir/$check" --switch
+    else
+      "$build_dir/$check"
+    fi
   }
   copy_resources "$build_dir"
   model_sources=("$source_dir"/{AirRouteGeometry,FlightModel}.swift)
