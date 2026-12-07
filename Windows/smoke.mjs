@@ -19,7 +19,10 @@ const out = path.resolve(process.argv[3] || 'build/screenshots');
 await fs.mkdir(out, { recursive: true });
 const dir = await fs.mkdtemp(path.join(tmpdir(), 'locked-in-flight-smoke-'));
 const proc = spawn(browser, ['--headless=new', '--no-first-run', '--no-default-browser-check',
-  '--disable-background-networking', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1',
+  // Cross-origin frame processes may outlive per-target DevTools URL blocking.
+  // Limit DNS to the loopback fixture across the entire isolated test browser.
+  '--disable-background-networking', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+  '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1',
   '--window-size=1365,850', '--user-data-dir=' + dir, 'about:blank'], { stdio: 'ignore' });
 const failures = [], pending = new Map(), requests = [];
 let ws, seq = 0;
