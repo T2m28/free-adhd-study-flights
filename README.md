@@ -1,37 +1,45 @@
 # Locked In Flight
 
-Ein Fokus-Timer für macOS. Wähle auf der Karte Abflug und Ziel und klicke auf **Flug starten**. Das Flugzeug folgt der Route in Echtzeit. Du kannst pausieren, die Kabinengeräusche einstellen und deine Flüge mit **⌘L** im Flugbuch ansehen.
+Locked In Flight is a free focus timer for macOS. Pick two airports and your study session lasts as long as the simulated flight between them. You can follow the plane over Apple Maps, listen to the cabin, or leave the timer running while you work.
 
-## Bauen und starten
+## Build and run
 
-Voraussetzung ist ein Mac mit macOS 14 oder neuer und installierten Apple Command Line Tools oder Xcode. Getestet mit Swift 6.1 und dem macOS-15.5-SDK. Die beiden Befehle bauen und öffnen die App im geklonten Projektordner.
+You need a Mac running macOS 14 or later and either Xcode or the Xcode Command Line Tools. The build has been tested with Swift 6.1 and the macOS 15.5 SDK.
 
 ```sh
+git clone https://github.com/T2m28/free-adhd-study-flights.git
+cd free-adhd-study-flights
 ./build.command
 open "./Locked In Flight.app"
 ```
 
-Das Skript baut die App für die Architektur deines Macs und signiert sie lokal. Quellcode, Flughafenverzeichnis, Globus und Fensterrahmen liegen im Repository. Der Build benötigt weder Paketdownloads noch API-Schlüssel.
+The script builds the app for your Mac’s architecture and signs it locally. All build resources are included in the repository. No API keys or package downloads are required.
 
-Mit `./build.command --test` prüfst du Flugverlauf und Wiederherstellung, die offline berechnete Audioausgabe und den lokalen Globus. Die Tests laufen in einem temporären Verzeichnis mit eigenen Testdaten. Mit `./build.command --test --apple-maps` prüfst du zusätzlich die Standardkarte und den Wechsel zwischen Apple Karten und Offline-Globus. Dabei kann MapKit Kartendaten laden.
+## Take your first flight
 
-## Daten und Karten
+The app’s interface is in German. These are the controls you need for a first session.
 
-Flugbuch, laufender Timer und Einstellungen werden auf dem Mac in den App-Einstellungen von macOS (`UserDefaults`) gespeichert. Die App braucht kein Konto und betreibt keinen Server. Der Quellordner enthält keine persönlichen Flugeinträge.
+1. Choose **Abflug** (departure) and **Ziel** (destination). You can select airports on the globe or search by city, airport name, or IATA code. The route sets the flight time shown before takeoff.
+2. Choose **Flug starten** (start flight), or press **Return**. Use **⇧⌘P** to pause or resume and the speaker control to adjust cabin sound.
+3. Zoom out to see the route or follow the plane from above. For a passenger’s view, choose **Fensterblick** (window view, beta) and use the left and right arrow keys to look around.
+4. Open **Flugbuch** (flight log) with **⌘L** to revisit past sessions and see which routes you have flown.
 
-Standardmäßig zeigt die App Apple Karten. MapKit lädt Kartendaten und Satellitenbilder für den sichtbaren Ausschnitt bei Apple, auch für den Fensterblick (Beta). Für den Offline-Betrieb kannst du „Apple Karten online verwenden“ in den Einstellungen ausschalten. Dann zeigt die App den mitgelieferten Globus. Die optionale Suche nach einem Flughafen in deiner Nähe nutzt nach deiner Freigabe die Ortungsdienste von macOS. [Apple Karten und Datenschutz](https://www.apple.com/legal/privacy/data/de/apple-maps/)
+## Maps and privacy
 
-## Datenquellen
+Apple Maps is on by default. It loads maps and satellite imagery for the visible area from Apple, including in the beta window view. For offline use, turn off **Apple Karten online verwenden** in Settings. The app will use its bundled globe. The optional nearby-airport search uses macOS Location Services with your permission. See [Apple Maps & Privacy](https://www.apple.com/legal/privacy/data/en/apple-maps/) for details about Apple’s service.
 
-- Flughäfen und Start- und Landebahnen stammen aus den Public-Domain-Datensätzen von OurAirports. [OurAirports Open Data](https://ourairports.com/data/)
-- Die Erdtextur des Offline-Globus stammt aus der Bildreihe *Blue Marble: Next Generation* des NASA Earth Observatory. [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/)
-- Der Fensterrahmen wurde für dieses Projekt generiert. Die Fluggeräusche werden auf dem Mac synthetisiert.
+Your flight log, timer state, and preferences are stored locally in macOS user defaults. Locked In Flight has no account system or backend.
 
-## Auf GitHub veröffentlichen
-
-Lege ein leeres GitHub-Repository an. Setze dessen URL anstelle der Beispieladresse ein und führe die Befehle im lokalen Projektordner aus.
+## Run the tests
 
 ```sh
-git remote add origin https://github.com/DEIN-NAME/DEIN-REPOSITORY.git
-git push -u origin main
+./build.command --test
 ```
+
+The default suite checks flight progress, timer recovery, audio generation, and the offline globe using temporary test data. To also check that Apple Maps opens by default and that both maps can be selected, run `./build.command --test --apple-maps`. This lets MapKit request map data from Apple.
+
+## Credits
+
+- Airport and runway coordinates come from the public-domain [OurAirports datasets](https://ourairports.com/data/).
+- The offline globe uses imagery from NASA Earth Observatory’s [Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/).
+- The cabin window frame was generated for this project. The app synthesizes its aircraft sounds on your Mac.
