@@ -43,7 +43,7 @@ The Windows launcher is unsigned. The Mac app is ad-hoc signed and has not been 
 
 On **macOS**, departure, flight tracking, the beta cabin window, and saved routes all use native Apple Maps. Choose the standard or satellite view, or zoom into the window and pan with the arrow keys. If Apple cannot load imagery, the timer keeps running and the app stays on Apple Maps.
 
-On **Windows and the web**, the embedded map uses [MapKit JS](https://developer.apple.com/documentation/mapkitjs/). It needs internet access and an Apple-authorized browser token for the map’s website. If the embedded map is unavailable, you can still open the selected location or current flight position directly in Apple Maps. The cabin window is a Mac feature.
+On **Windows and the web**, the embedded map uses [MapKit JS](https://developer.apple.com/documentation/mapkitjs/). It needs internet access and an Apple-authorized browser token for the map’s website. If you see **Connect Apple Maps**, you can enter your own public MapKit JS token for `t2m28.github.io` in the map panel. You can also use **Open in Apple Maps** to see the selected location or current flight position on Apple’s website without a developer token. The cabin window is a Mac feature.
 
 ## Privacy and storage
 
