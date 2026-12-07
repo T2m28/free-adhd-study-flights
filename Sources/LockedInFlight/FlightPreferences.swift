@@ -6,7 +6,7 @@ final class FlightDisplayActivity: ObservableObject {
 
     func keepAwake(_ enabled: Bool) {
         if enabled, assertion == nil {
-            assertion = ProcessInfo.processInfo.beginActivity(options: .idleDisplaySleepDisabled, reason: "Fokusflug läuft")
+            assertion = ProcessInfo.processInfo.beginActivity(options: .idleDisplaySleepDisabled, reason: "Focus flight in progress")
         } else if !enabled, let assertion {
             ProcessInfo.processInfo.endActivity(assertion)
             self.assertion = nil
@@ -23,7 +23,7 @@ enum LandingNoticeState: Equatable {
 
     init(model: FlightModel) {
         if let ticket = model.ticket, let arrival = model.scheduledLandingDate {
-            self = .flying(id: ticket.id, destination: model.destination.city, arrival: arrival)
+            self = .flying(id: ticket.id, destination: model.destination.displayCity, arrival: arrival)
         } else if model.phase == .arrived, let ticket = model.ticket {
             self = .arrived(id: ticket.id)
         } else {
@@ -121,7 +121,7 @@ final class FlightNotifications: ObservableObject {
                 var status = await service.authorization()
                 if prompt && (daily || landing) && status == .notDetermined {
                     do { _ = try await service.requestAuthorization(options: [.alert, .sound]) }
-                    catch { failure = "Die Freigabe konnte nicht abgefragt werden. " + error.localizedDescription }
+                    catch { failure = "Could not request permission. Check Notifications in System Settings and try again." }
                     status = await service.authorization()
                 }
                 authorization = status
@@ -138,11 +138,14 @@ final class FlightNotifications: ObservableObject {
                        let eta = info["eta"] as? Double, abs(eta - date.timeIntervalSince1970) < 5 { continue }
                     let desired = allowed ? request(id: id, at: date) : nil
                     if let desired {
-                        if let existing, desired.content.userInfo as NSDictionary == existing.content.userInfo as NSDictionary {
+                        // An upgrade may leave a German reminder scheduled for the same flight or time.
+                        if let existing, desired.content.title == existing.content.title,
+                           desired.content.body == existing.content.body,
+                           desired.content.userInfo as NSDictionary == existing.content.userInfo as NSDictionary {
                             continue
                         }
                         do { try await service.add(desired) }
-                        catch { failure = "Die Mitteilung konnte nicht geplant werden. " + error.localizedDescription }
+                        catch { failure = "Could not schedule the notification. Check your notification settings and try again." }
                     } else if existing != nil {
                         service.removePendingNotificationRequests(withIdentifiers: [id])
                     }
@@ -157,8 +160,8 @@ final class FlightNotifications: ObservableObject {
         let content = UNMutableNotificationContent()
         content.sound = .default
         if id == dailyID && daily {
-            content.title = "Zeit für deinen Fokusflug"
-            content.body = "Wähle eine Route und starte deine Fokuszeit."
+            content.title = "Time for your focus flight"
+            content.body = "Choose a route and start your focus session."
             content.userInfo = ["minute": minuteOfDay]
             let time = DateComponents(hour: minuteOfDay / 60, minute: minuteOfDay % 60)
             return UNNotificationRequest(identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: true))
@@ -166,8 +169,8 @@ final class FlightNotifications: ObservableObject {
         if id == landingID, landing, case let .flying(ticket, destination, arrival) = flight {
             let seconds = arrival.timeIntervalSince(date)
             guard seconds > 0 else { return nil }
-            content.title = "Gelandet in " + destination
-            content.body = "Dein Fokusflug ist abgeschlossen."
+            content.title = "Landed in " + destination
+            content.body = "Your focus flight is complete."
             content.userInfo = ["ticket": ticket.uuidString, "eta": arrival.timeIntervalSince1970]
             return UNNotificationRequest(identifier: id, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false))
         }
@@ -183,24 +186,24 @@ struct FlightPreferences: View {
 
     var body: some View {
         Form {
-            Section("Karten") {
-                Toggle("Apple Karten online verwenden", isOn: $useAppleMaps)
-                Text("Apple Karten lädt die Karten und Satellitenbilder für die angezeigte Region. Wenn du die Option ausschaltest, nutzt die App den mitgelieferten Offline-Globus. Dein Flugbuch bleibt auf diesem Mac.")
+            Section("Maps") {
+                Toggle("Use Apple Maps online", isOn: $useAppleMaps)
+                Text("Apple Maps downloads maps and satellite imagery for the area in view. Turn it off to use the offline globe. Your flight log stays on this Mac.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Section("Während des Flugs") {
-                Toggle("Bildschirm während des Flugs wach halten", isOn: $keepAwake)
-                Picker("Entfernungseinheit", selection: $unit) {
+            Section("During the flight") {
+                Toggle("Keep the display awake during flights", isOn: $keepAwake)
+                Picker("Distance units", selection: $unit) {
                     ForEach(FlightDistanceUnit.allCases, id: \.self) { value in
                         Text(value.label + " (" + value.symbol + ")").tag(value)
                     }
                 }
             }
-            Section("Mitteilungen") {
-                Toggle("Landung melden", isOn: Binding(get: { notifications.landing }, set: notifications.setLanding))
-                Toggle("Täglich an einen Fokusflug erinnern", isOn: Binding(get: { notifications.daily }, set: notifications.setDaily))
+            Section("Notifications") {
+                Toggle("Notify me when I land", isOn: Binding(get: { notifications.landing }, set: notifications.setLanding))
+                Toggle("Remind me to take a focus flight each day", isOn: Binding(get: { notifications.daily }, set: notifications.setDaily))
                 if notifications.daily {
-                    DatePicker("Ortszeit", selection: Binding(get: {
+                    DatePicker("Local time", selection: Binding(get: {
                         var date = DateComponents(year: 2001, month: 1, day: 15)
                         date.hour = notifications.minuteOfDay / 60
                         date.minute = notifications.minuteOfDay % 60
@@ -209,16 +212,16 @@ struct FlightPreferences: View {
                 }
                 if notifications.daily || notifications.landing {
                     if notifications.authorization == .denied {
-                        Text("macOS hat Mitteilungen für Locked In Flight deaktiviert.").font(.callout)
+                        Text("Notifications for Locked In Flight are turned off in macOS.").font(.callout)
                         if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
-                            Link("Mitteilungseinstellungen öffnen", destination: url)
+                            Link("Open notification settings", destination: url)
                         }
                     } else if notifications.authorization == .notDetermined {
-                        Button("Mitteilungen erlauben") { notifications.synchronize(requestAccess: true) }
+                        Button("Allow notifications") { notifications.synchronize(requestAccess: true) }
                     }
                     if let message = notifications.errorMessage {
                         Text(message).font(.callout)
-                        Button("Erneut versuchen") { notifications.synchronize(requestAccess: true) }
+                        Button("Try again") { notifications.synchronize(requestAccess: true) }
                     }
                 }
             }

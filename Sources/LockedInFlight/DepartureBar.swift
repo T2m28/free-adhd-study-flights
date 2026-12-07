@@ -6,25 +6,25 @@ struct DepartureBar: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            airportButton(code: model.origin.code, city: model.origin.city, end: .origin)
+            airportButton(code: model.origin.code, city: model.origin.displayCity, end: .origin)
             Button(action: model.swapRoute) {
                 Image(systemName: "arrow.left.arrow.right")
                     .font(.system(size: 12, weight: .semibold))
                     .frame(width: 30, height: 30)
                     .background(Palette.rule.opacity(0.65), in: Circle())
             }
-            .buttonStyle(.plain).help("Abflug und Ziel tauschen").accessibilityLabel("Abflug und Ziel tauschen")
+            .buttonStyle(.plain).help("Swap departure and destination").accessibilityLabel("Swap departure and destination")
             airportButton(code: model.isSurpriseFlight ? "???" : model.destination.code,
-                          city: model.isSurpriseFlight ? "Überraschungsziel" : model.destination.city,
+                          city: model.isSurpriseFlight ? "Mystery destination" : model.destination.displayCity,
                           end: .destination)
             Divider().frame(height: 37)
             VStack(alignment: .leading, spacing: 5) {
-                Kicker(text: "Flugzeit")
+                Kicker(text: "Flight time")
                 Text(durationText(model.durationMinutes))
                     .font(.system(size: 14, weight: .semibold)).monospacedDigit()
             }
             .fixedSize().accessibilityElement(children: .combine)
-            PrimaryAction(title: "Flug starten", action: model.depart)
+            PrimaryAction(title: "Start flight", action: model.depart)
                 .frame(width: 149).keyboardShortcut(.return, modifiers: [])
         }
         .padding(.horizontal, 22).padding(.vertical, 15)
@@ -33,7 +33,8 @@ struct DepartureBar: View {
     }
 
     private func airportButton(code: String, city: String, end: AirportEnd) -> some View {
-        let title = end == .origin ? "Abflug" : "Ziel"
+        let title = end == .origin ? "Departure" : "Destination"
+        let accessibilityTitle = "Choose \(title.lowercased()), \(city), \(code)"
         return Button { choose(end) } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Kicker(text: title)
@@ -47,7 +48,7 @@ struct DepartureBar: View {
             .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title + " wählen, " + city + ", " + code)
+        .accessibilityLabel(accessibilityTitle)
     }
 }
 
@@ -74,21 +75,21 @@ struct AirportChooser: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SheetTitle(title: end == .origin ? "Abflughafen wählen" : "Reiseziel wählen") { dismiss() }
+            SheetTitle(title: end == .origin ? "Choose a departure airport" : "Choose a destination") { dismiss() }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
-                TextField("Stadt, Flughafen oder IATA-Code", text: $query)
+                TextField("City, airport, or IATA code", text: $query)
                     .textFieldStyle(.plain).focused($searching)
             }.padding(12).background(.white, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.rule))
             if end == .origin {
                 HStack {
                     Button { model.locate() } label: {
-                        Label(model.isLocating ? "Standort wird ermittelt …" : "Flughäfen in meiner Nähe", systemImage: "location")
+                        Label(model.isLocating ? "Finding your location…" : "Airports near me", systemImage: "location")
                     }.disabled(model.isLocating)
                     Spacer()
                     Button { model.pickRandomOrigin(); dismiss() } label: {
-                        Label("Zufälliger Startort", systemImage: "shuffle")
+                        Label("Random departure", systemImage: "shuffle")
                     }
                 }.buttonStyle(.plain)
                 if let message = model.locationStatus(in: unit) {
@@ -99,7 +100,7 @@ struct AirportChooser: View {
                 LazyVStack(spacing: 0) {
                     let items = entries
                     if items.isEmpty {
-                        Text("Kein passender Flughafen gefunden.").foregroundStyle(Palette.muted).padding(.vertical, 34)
+                        Text("No matching airports.").foregroundStyle(Palette.muted).padding(.vertical, 34)
                     }
                     ForEach(items, id: \.code) { airport in
                         Button {
@@ -110,7 +111,7 @@ struct AirportChooser: View {
                                 Text(airport.code).font(.system(size: 15, weight: .bold, design: .monospaced))
                                     .frame(width: 47, height: 34).background(Palette.ink.opacity(0.065), in: RoundedRectangle(cornerRadius: 5))
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(airport.city).font(.system(size: 14, weight: .semibold))
+                                    Text(airport.displayCity).font(.system(size: 14, weight: .semibold))
                                     Text(airport.name + " · " + airport.country).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
                                 }
                                 Spacer()

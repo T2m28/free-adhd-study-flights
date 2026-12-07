@@ -12,7 +12,7 @@ NAME = "Locked In Flight.html"
 
 def build(directory, archive=None):
     catalog = json.loads((RESOURCES / "airports.json").read_text(encoding="utf-8"))
-    airports = [[p["code"], p["city"], p["name"], p["countryCode"], p["latitude"], p["longitude"]] for p in catalog]
+    airports = [[p["code"], p["city"], p["name"], p["countryCode"], p["latitude"], p["longitude"], p.get("localCity", "")] for p in catalog]
     parts = {
         "STYLE": (HERE / "style.css").read_text(encoding="utf-8"),
         "ENGINE": (HERE / "engine.js").read_text(encoding="utf-8"),

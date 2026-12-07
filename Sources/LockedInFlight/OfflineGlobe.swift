@@ -155,7 +155,7 @@ class OfflineGlobe: NSView {
             let angle = atan2(simd_dot(direction, axes.east), simd_dot(direction, axes.north))
             drawJet(ctx, at: p, angle: angle, metersPerPoint: 6_371_008.8 / max(1, r), wakeMeters: 0)
         }
-        let credit = NSAttributedString(string: "Offline-Globus · NASA Blue Marble", attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.82), .backgroundColor: NSColor.black.withAlphaComponent(0.60), .font: NSFont.systemFont(ofSize: 10)])
+        let credit = NSAttributedString(string: "Offline globe · NASA Blue Marble", attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.82), .backgroundColor: NSColor.black.withAlphaComponent(0.60), .font: NSFont.systemFont(ofSize: 10)])
         credit.draw(at: CGPoint(x: 10, y: bounds.maxY - 18 - (plan?.hudInset ?? 0)))
     }
 

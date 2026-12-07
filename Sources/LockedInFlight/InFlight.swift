@@ -60,11 +60,11 @@ struct InFlightView: View {
             panMotion?.cancel()
             window?.level = .normal
         }
-        .alert("Flug abbrechen?", isPresented: $confirmEnd) {
-            Button("Weiterfliegen", role: .cancel) { }
-            Button("Flug abbrechen", role: .destructive) { model.cancelFlight() }
+        .alert("End this flight early?", isPresented: $confirmEnd) {
+            Button("Keep flying", role: .cancel) { }
+            Button("End flight", role: .destructive) { model.cancelFlight() }
         } message: {
-            Text("Deine bisherige Fokuszeit wird im Flugbuch auf diesem Mac gespeichert.")
+            Text("Your focus time so far will be saved in the flight log on this Mac.")
         }
     }
 
@@ -96,12 +96,12 @@ struct InFlightView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {
-                    MapButton(icon: model.phase == .paused ? "play.fill" : "pause.fill", title: model.phase == .paused ? "Flug fortsetzen" : "Flug pausieren") {
+                    MapButton(icon: model.phase == .paused ? "play.fill" : "pause.fill", title: model.phase == .paused ? "Resume flight" : "Pause flight") {
                         if model.phase == .paused { model.resume() } else { model.pause() }
                     }
                     FlightSoundControl(volume: $soundVolume, muted: $soundMuted, outputNotice: outputNotice)
                 }
-                MapButton(icon: "airplane", title: "Fluginformationen") { details.toggle() }
+                MapButton(icon: "airplane", title: "Flight details") { details.toggle() }
                     .popover(isPresented: $details, arrowEdge: .trailing) { flightInfo }
                 MapZoomControls(control: zoomControl)
             }
@@ -109,12 +109,12 @@ struct InFlightView: View {
             VStack(spacing: 7) {
                 VStack(spacing: 0) {
                     if !model.isSurpriseFlight {
-                        cameraButton("point.topleft.down.to.point.bottomright.curvepath", title: "Gesamte Route zeigen", active: !following) {
+                        cameraButton("point.topleft.down.to.point.bottomright.curvepath", title: "Show entire route", active: !following) {
                             wantsWindowView = false
                             following = false; resetID += 1
                         }
                     }
-                    cameraButton("location.north.fill", title: "Flugzeug von oben zeigen", active: following && !lookingOutside) {
+                    cameraButton("location.north.fill", title: "Follow the plane from above", active: following && !lookingOutside) {
                         wantsWindowView = false
                         if following && mode != .globe {
                             zoomControl.returnToAircraft()
@@ -125,12 +125,12 @@ struct InFlightView: View {
                         }
                     }
                     if useAppleMaps {
-                        cameraButton("rectangle.portrait", title: "Fensterblick öffnen (Beta)", active: lookingOutside) {
+                        cameraButton("rectangle.portrait", title: "Open window view (beta)", active: lookingOutside) {
                             enterWindowView()
                         }
-                        .accessibilityHint("Der Fensterblick öffnet sich auch beim vollständigen Hineinzoomen.")
+                        .accessibilityHint("Zoom all the way in to open the window view.")
                         .overlay(alignment: .leading) {
-                            Text(lookingOutside ? "Fensterblick · Beta" : "Beta")
+                            Text(lookingOutside ? "Window view · Beta" : "Beta")
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 7).padding(.vertical, 3)
@@ -146,21 +146,21 @@ struct InFlightView: View {
                 }.padding(2).background(.ultraThinMaterial, in: Capsule())
                     .background(.black.opacity(0.35), in: Capsule())
                     .overlay(Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.7))
-                MapButton(icon: "map.fill", title: "Kartenansicht") { styles.toggle() }
+                MapButton(icon: "map.fill", title: "Map view") { styles.toggle() }
                     .popover(isPresented: $styles, arrowEdge: .leading) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Kartenansicht").font(.headline).padding(.bottom, 4)
+                            Text("Map view").font(.headline).padding(.bottom, 4)
                             if !useAppleMaps {
-                                Text("Der Globus ist auf deinem Mac gespeichert.")
+                                Text("The offline globe is stored on your Mac.")
                                     .font(.callout).foregroundStyle(.secondary)
-                                Text("Für Satellitenbilder und den Fensterblick (Beta) lädt Apple Karten die angezeigte Region online.")
+                                Text("Enable Apple Maps to download satellite imagery for this area and use the window view (beta).")
                                     .font(.callout).foregroundStyle(.secondary)
-                                Button("Apple Karten aktivieren") {
+                                Button("Enable Apple Maps") {
                                     useAppleMaps = true
                                     styles = false
                                 }
                             } else if model.isSurpriseFlight {
-                                Text("Der Überraschungsflug zeigt Satellitenbilder ohne Ortsnamen.")
+                                Text("Surprise flights show satellite imagery with place names hidden.")
                                     .font(.callout).foregroundStyle(.secondary)
                             } else {
                                 ForEach([MapDisplayMode.standard, .satellite, .globe], id: \.self) { value in
@@ -172,7 +172,7 @@ struct InFlightView: View {
                                         styles = false
                                     } label: {
                                         HStack {
-                                            Text(value == .standard ? "Apple Karten · Standard" : value == .satellite ? "Apple Karten · Satellit" : "Globus")
+                                            Text(value == .standard ? "Apple Maps · Standard" : value == .satellite ? "Apple Maps · Satellite" : "Globe")
                                             Spacer()
                                             if value == mode { Image(systemName: "checkmark") }
                                         }.contentShape(Rectangle()).padding(.vertical, 5)
@@ -185,14 +185,14 @@ struct InFlightView: View {
                                     styles = false
                                     enterWindowView()
                                 } label: {
-                                    Label("Fensterblick (Beta)", systemImage: "rectangle.portrait")
+                                    Label("Window view (beta)", systemImage: "rectangle.portrait")
                                         .padding(.vertical, 5)
                                 }.buttonStyle(.plain)
-                                    .help("Öffnet sich auch beim vollständigen Hineinzoomen.")
+                                    .help("You can also zoom all the way in to open it.")
                             }
                         }.padding(15).frame(width: 235)
                     }
-                MapButton(icon: stayOnTop ? "pin.fill" : "macwindow", title: stayOnTop ? "Fenster wieder normal anordnen" : "Fenster beim Lernen im Vordergrund halten") {
+                MapButton(icon: stayOnTop ? "pin.fill" : "macwindow", title: stayOnTop ? "Stop keeping window on top" : "Keep window on top while studying") {
                     stayOnTop.toggle()
                     window?.level = stayOnTop ? .floating : .normal
                 }
@@ -234,15 +234,15 @@ struct InFlightView: View {
 
     private var lookControls: some View {
         HStack(spacing: 0) {
-            cameraButton("chevron.left", title: "Nach links schauen", active: false) { look(toward: windowPan - 15) }
+            cameraButton("chevron.left", title: "Look left", active: false) { look(toward: windowPan - 15) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
-            cameraButton("scope", title: "Blick gerade aus dem Fenster richten", active: abs(windowPan) < 0.1) { look(toward: 0) }
-            cameraButton("chevron.right", title: "Nach rechts schauen", active: false) { look(toward: windowPan + 15) }
+            cameraButton("scope", title: "Center the window view", active: abs(windowPan) < 0.1) { look(toward: 0) }
+            cameraButton("chevron.right", title: "Look right", active: false) { look(toward: windowPan + 15) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
         }
         .background(Palette.night.opacity(0.88), in: Capsule())
         .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.7))
-        .help("Zum Umschauen die Landschaft nach links oder rechts ziehen")
+        .help("Drag left or right to look around")
     }
 
     private func cameraButton(_ image: String, title: String, active: Bool, action: @escaping () -> Void) -> some View {
@@ -256,19 +256,19 @@ struct InFlightView: View {
 
     private var instruments: some View {
         HStack(alignment: .bottom) {
-            instrument("Flugdauer", value: String(Int(ceil(Double(model.remainingSeconds) / 60))), unit: "min")
-                .help("Verbleibende Flugzeit: " + clockText(model.remainingSeconds))
+            instrument("Time remaining", value: String(Int(ceil(Double(model.remainingSeconds) / 60))), unit: "min")
+                .help("Time remaining: " + clockText(model.remainingSeconds))
             Spacer()
             VStack(spacing: 2) {
                 if model.phase == .paused {
-                    Label("Pausiert", systemImage: "pause.circle").font(.system(size: 13, weight: .medium))
+                    Label("Paused", systemImage: "pause.circle").font(.system(size: 13, weight: .medium))
                         .padding(.bottom, 3)
                 }
                 if lookingOutside { lookControls }
             }
             Spacer()
-            instrument("Flugstrecke", value: String(Int(unit.value(kilometers: model.remainingKm).rounded())), unit: unit.symbol, alignment: .trailing)
-                .help(model.isSurpriseFlight ? "Verbleibende Strecke bis zur Landung" : "Verbleibende Strecke bis " + model.destination.city)
+            instrument("Distance remaining", value: String(Int(unit.value(kilometers: model.remainingKm).rounded())), unit: unit.symbol, alignment: .trailing)
+                .help(model.isSurpriseFlight ? "Distance remaining until landing" : "Distance remaining to " + model.destination.displayCity)
         }.foregroundStyle(.white).padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 10)
             .background {
                 ZStack {
@@ -292,19 +292,19 @@ struct InFlightView: View {
     private var flightInfo: some View {
         VStack(alignment: .leading, spacing: 13) {
             Text("\(model.origin.code)  →  \(model.isSurpriseFlight ? "???" : model.destination.code)").font(.system(size: 23, weight: .semibold, design: .monospaced))
-            Text(model.isSurpriseFlight ? "Überraschungsflug ab " + model.origin.city : model.origin.city + " nach " + model.destination.city).font(.subheadline)
+            Text(model.isSurpriseFlight ? "Surprise flight from " + model.origin.displayCity : model.origin.displayCity + " to " + model.destination.displayCity).font(.subheadline)
             Divider()
             Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 7) {
-                info("Flug", model.ticket?.flightNumber ?? "—")
-                info("Flugphase", model.flightStage)
-                info("Verbleibend", clockText(model.remainingSeconds))
-                info("Simulierte Höhe", "\(Int(model.altitudeMeters.rounded())) m")
-                info("Geschwindigkeit", "\(Int(model.speedKmh.rounded())) km/h")
+                info("Flight", model.ticket?.flightNumber ?? "—")
+                info("Flight phase", model.flightStage)
+                info("Time remaining", clockText(model.remainingSeconds))
+                info("Simulated altitude", "\(Int(model.altitudeMeters.rounded())) m")
+                info("Speed", "\(Int(model.speedKmh.rounded())) km/h")
             }.font(.system(size: 12))
             Divider()
-            Button { details = false; openLogbook() } label: { Label("Flugbuch öffnen", systemImage: "book.closed") }
+            Button { details = false; openLogbook() } label: { Label("Open flight log", systemImage: "book.closed") }
                 .buttonStyle(.plain)
-            Button("Flug abbrechen …") { details = false; confirmEnd = true }.buttonStyle(.plain)
+            Button("End flight early…") { details = false; confirmEnd = true }.buttonStyle(.plain)
         }.padding(16).frame(minWidth: 255)
     }
 

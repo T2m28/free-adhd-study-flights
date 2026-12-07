@@ -14,7 +14,7 @@ struct LockedInFlightApp: App {
     var body: some Scene {
         Window("Locked In Flight", id: "flight") {
             FlightDeck(model: model, showHistory: $showHistory)
-                .environment(\.locale, Locale(identifier: "de_DE"))
+                .environment(\.locale, Airport.english)
                 .frame(minWidth: model.phase == .flying || model.phase == .paused ? 430 : 640,
                        minHeight: model.phase == .flying || model.phase == .paused ? 295 : 450)
                 .tint(.primary)
@@ -33,11 +33,11 @@ struct LockedInFlightApp: App {
         .defaultSize(width: 1060, height: 710)
         .windowResizability(.contentMinSize)
         .commands {
-            CommandMenu("Flug") {
-                Button("Flugbuch öffnen") { showHistory = true }
+            CommandMenu("Flight") {
+                Button("Open flight log") { showHistory = true }
                     .keyboardShortcut("l", modifiers: .command)
                 Divider()
-                Button(model.phase == .paused ? "Flug fortsetzen" : "Flug pausieren") {
+                Button(model.phase == .paused ? "Resume flight" : "Pause flight") {
                     if model.phase == .paused { model.resume() } else { model.pause() }
                 }
                 .disabled(model.phase != .flying && model.phase != .paused)
@@ -46,7 +46,7 @@ struct LockedInFlightApp: App {
         }
         Settings {
             FlightPreferences(notifications: notifications)
-                .environment(\.locale, Locale(identifier: "de_DE"))
+                .environment(\.locale, Airport.english)
                 .tint(.primary)
         }
     }
@@ -135,10 +135,10 @@ struct FlightDeck: View {
                         FlightSoundControl(volume: $soundVolume, muted: $soundMuted, outputNotice: audio.outputNotice)
                             .padding(.trailing, 6)
                         Button { showHistory = true } label: {
-                            Label("Flugbuch", systemImage: "book.closed").font(.system(size: 13, weight: .medium))
+                            Label("Flight log", systemImage: "book.closed").font(.system(size: 13, weight: .medium))
                         }.buttonStyle(.plain)
                         SettingsLink { Image(systemName: "gearshape").frame(width: 30, height: 30) }
-                            .buttonStyle(.plain).help("Einstellungen").accessibilityLabel("Einstellungen")
+                            .buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
                     }.padding(.leading, 84).padding(.trailing, 24).frame(height: 54)
                         .foregroundStyle(.white).background(Palette.night)
                     ZStack {
@@ -165,15 +165,15 @@ struct FlightDeck: View {
         .sheet(item: $airportEnd) { end in AirportChooser(model: model, end: end) }
         .sheet(item: $mapAirport) { airport in
             VStack(alignment: .leading, spacing: 18) {
-                SheetTitle(title: "Flughafen auswählen") { mapAirport = nil }
+                SheetTitle(title: "Choose an airport") { mapAirport = nil }
                 Text(airport.code).font(.system(size: 50, weight: .semibold, design: .monospaced))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(airport.city).font(.title2.bold())
+                    Text(airport.displayCity).font(.title2.bold())
                     Text(airport.name).font(.body)
                     Text(airport.country).foregroundStyle(Palette.muted)
                 }
-                PrimaryAction(title: "Als Ziel wählen") { model.setDestination(airport); mapAirport = nil }
-                Button("Als Abflug wählen") { model.setOrigin(airport); mapAirport = nil }
+                PrimaryAction(title: "Set as destination") { model.setDestination(airport); mapAirport = nil }
+                Button("Set as departure") { model.setOrigin(airport); mapAirport = nil }
                     .buttonStyle(.plain).frame(maxWidth: .infinity)
             }.padding(24).frame(width: 370).sheetPaper()
         }
@@ -192,7 +192,7 @@ struct FlightDeck: View {
                     HStack(spacing: 2) {
                         ForEach([MapDisplayMode.globe, .satellite], id: \.self) { style in
                             Button { mapMode = style } label: {
-                                Label(style == .globe ? "Globus" : "Satellit", systemImage: style == .globe ? "globe.europe.africa" : "map")
+                                Label(style == .globe ? "Globe" : "Satellite", systemImage: style == .globe ? "globe.europe.africa" : "map")
                                     .font(.system(size: 12, weight: .semibold))
                                     .padding(.horizontal, 10).frame(height: 29)
                                     .foregroundStyle(style == mapMode ? Palette.ink : .white)
@@ -204,7 +204,7 @@ struct FlightDeck: View {
                 }
                 Spacer()
                 VStack(spacing: 7) {
-                    MapButton(icon: "scope", title: "Route zentrieren") { resetID += 1 }
+                    MapButton(icon: "scope", title: "Center route") { resetID += 1 }
                     MapZoomControls(control: zoomControl)
                 }
             }
@@ -228,7 +228,7 @@ struct SheetTitle: View {
             Text(title).font(.system(size: 21, weight: .bold)).tracking(-0.5)
             Spacer()
             Button(action: close) { Image(systemName: "xmark").frame(width: 28, height: 28).background(.black.opacity(0.07), in: Circle()) }
-                .buttonStyle(.plain).accessibilityLabel("Schließen").keyboardShortcut(.cancelAction)
+                .buttonStyle(.plain).accessibilityLabel("Close").keyboardShortcut(.cancelAction)
         }
     }
 }
@@ -272,7 +272,7 @@ private struct ZoomButton: NSViewRepresentable {
 
     func makeNSView(context: Context) -> ZoomPressButton {
         let button = ZoomPressButton()
-        let title = direction > 0 ? "Karte vergrößern" : "Karte verkleinern"
+        let title = direction > 0 ? "Zoom in" : "Zoom out"
         let icon = direction > 0 ? "plus" : "minus"
         button.direction = direction
         button.title = ""
@@ -283,7 +283,7 @@ private struct ZoomButton: NSViewRepresentable {
         button.isBordered = false
         button.keyEquivalent = direction > 0 ? "+" : "-"
         button.keyEquivalentModifierMask = .command
-        button.toolTip = title + " · Für stufenlosen Zoom gedrückt halten"
+        button.toolTip = title + " · Hold to zoom continuously"
         button.setAccessibilityLabel(title)
         button.setAccessibilityIdentifier(icon)
         button.target = button
@@ -384,5 +384,5 @@ func clockText(_ seconds: Int) -> String {
 }
 
 func durationText(_ minutes: Int) -> String {
-    minutes >= 60 ? (minutes % 60 == 0 ? "\(minutes / 60) Std." : "\(minutes / 60) Std. \(minutes % 60) Min.") : "\(minutes) Min."
+    minutes >= 60 ? (minutes % 60 == 0 ? "\(minutes / 60) hr" : "\(minutes / 60) hr \(minutes % 60) min") : "\(minutes) min"
 }

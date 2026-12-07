@@ -15,20 +15,20 @@ struct FlightSoundControl: View {
 
     var body: some View {
         MapButton(icon: soundOn && outputNotice == nil ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                  title: outputNotice.map { "Fluggeräusche einstellen · " + $0 } ?? "Fluggeräusche einstellen") { isOpen.toggle() }
-            .accessibilityValue(soundOn ? [volumeLabel, outputNotice].compactMap { $0 }.joined(separator: ", ") : "Stumm")
+                  title: outputNotice.map { "Adjust flight sounds · " + $0 } ?? "Adjust flight sounds") { isOpen.toggle() }
+            .accessibilityValue(soundOn ? [volumeLabel, outputNotice].compactMap { $0 }.joined(separator: ", ") : "Muted")
             .popover(isPresented: $isOpen) { settings }
     }
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Toggle("Fluggeräusche", isOn: Binding(get: { soundOn }, set: { enabled in
+            Toggle("Flight sounds", isOn: Binding(get: { soundOn }, set: { enabled in
                 if enabled && volume <= 0 { volume = Self.defaultVolume }
                 muted = !enabled
             }))
             .font(.headline).toggleStyle(.switch)
             HStack {
-                Text("Lautstärke")
+                Text("Volume")
                 Spacer()
                 Text(verbatim: volumeLabel).monospacedDigit()
             }
@@ -37,14 +37,14 @@ struct FlightSoundControl: View {
                 volume = percent / 100
                 muted = percent == 0
             }), in: 0...1)
-            .accessibilityLabel("Lautstärke der Fluggeräusche")
+            .accessibilityLabel("Flight sound volume")
             .accessibilityValue(volumeLabel)
             if let outputNotice {
                 Divider()
                 Label(outputNotice, systemImage: "speaker.slash")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
                 if let settings = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension") {
-                    Link("Toneinstellungen öffnen", destination: settings)
+                    Link("Open sound settings", destination: settings)
                 }
             }
         }

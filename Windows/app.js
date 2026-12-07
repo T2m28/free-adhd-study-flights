@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const airports=JSON.parse($('catalog').textContent).map(([code,city,name,country,lat,lon])=>({code,city,name,country,coord:[lat,lon],vector:FlightMath.vec([lat,lon]),search:norm([code,city,name,country].join(' '))}));
+  const airports=JSON.parse($('catalog').textContent).map(([code,city,name,country,lat,lon,localCity])=>({code,city,name,country,coord:[lat,lon],vector:FlightMath.vec([lat,lon]),search:norm([code,city,name,country,localCity].join(' '))}));
   const codes=new Map(airports.map(a=>[a.code,a]));
   const key='locked-in-flight.portable.v1', defaults={from:'LHR',to:'CDG',volume:45,flight:null,log:[]};
   let saved={...defaults}, storageOK=true,clock=null,route=null,nearest=null,selecting='from',locationID=0,lastText='',lastPaint=0;

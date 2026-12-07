@@ -18,6 +18,13 @@ enum ModelCheck {
         precondition(Set(model.airports.map(\.code)).count == model.airports.count)
         precondition(model.origin.code == "STR" && model.destination.code == "INN")
         precondition(model.search("münchen").first?.code == "MUC" && model.search("zurich").first?.code == "ZRH")
+        precondition(model.origin.country == "Germany" && model.destination.country == "Austria")
+        precondition(model.search("Munich").first?.code == "MUC")
+        precondition(FlightDistanceUnit.nauticalMiles.rawValue == "nauticalMiles"
+                     && FlightDistanceUnit.nauticalMiles.symbol == "nmi")
+        let englishProfile = FlightProfile(distanceKm: 500)
+        let stages = (0...1000).map { englishProfile.position(at: englishProfile.duration * Double($0) / 1000).stage }
+        precondition(Set(stages) == Set(["Takeoff roll", "Climb", "Cruise", "Descent", "Landing", "Landed"]))
         precondition(model.search("egll").first?.code == "LHR")
         precondition(model.search("STr").first?.code == "STR")
         precondition(model.nearestAirports(to: model.origin.coordinate).first?.code == "STR")
@@ -170,10 +177,20 @@ enum ModelCheck {
         for field in ["flightNumber", "distanceKm", "departedAt", "elapsedSeconds", "flownFraction"] {
             legacyEntry.removeValue(forKey: field)
         }
+        let tokyo = model.airports.first { $0.code == "HND" }!
+        precondition(tokyo.city == "Tokyo" && tokyo.localCity == "Tokio")
+        precondition(model.search("Tokio").contains { $0.code == "HND" })
+        var oldAirport = try JSONSerialization.jsonObject(with: JSONEncoder().encode(tokyo)) as! [String: Any]
+        oldAirport["city"] = "Tokio"
+        oldAirport.removeValue(forKey: "localCity")
+        legacyEntry["destination"] = oldAirport
         legacy["history"] = [legacyEntry]
         defaults.set(try JSONSerialization.data(withJSONObject: legacy), forKey: key)
+        let storedBeforeDisplay = defaults.data(forKey: key)
         let old = load().history
         precondition(old.count == 1 && old[0].id == revealed.history[0].id && !old[0].endedEarly)
+        precondition(old[0].destination.city == "Tokio" && old[0].destination.displayCity == "Tokyo")
+        precondition(defaults.data(forKey: key) == storedBeforeDisplay)
         precondition(old[0].flightNumber == nil && old[0].departedAt == nil && old[0].distanceKm == nil)
         print("OK   " + String(model.airports.count) + " airports, flight profile, runway geometry, search, nearest, ticket, 30 Hz positions, clock recovery, direct departure, legacy ticket migration, pause, arrival history, cancellation")
     }

@@ -13,14 +13,22 @@ struct Airport: Codable, Identifiable, Hashable {
     var icao: String? = nil
     // Published field elevation, or the mean of the reported runway ends if available (OurAirports).
     var elevationMeters: Double? = nil
+    var localCity: String? = nil
+
+    // Older flight records contain the city label that was current at takeoff.
+    // Translate known labels for display only. Keep the saved snapshot and coordinates intact.
+    var displayCity: String {
+        if let renamed = AirportCatalog.cityAliases[code], city == renamed.previous { return renamed.english }
+        return city
+    }
 
     var id: String { code }
-    var country: String { Self.german.localizedString(forRegionCode: countryCode) ?? countryCode }
+    var country: String { Self.english.localizedString(forRegionCode: countryCode) ?? countryCode }
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    static let german = Locale(identifier: "de_DE")
+    static let english = Locale(identifier: "en_US")
     private static let earthRadiusKm = 6_371.0088
 
     func distanceKm(to point: CLLocationCoordinate2D) -> Double {
@@ -36,6 +44,11 @@ struct Airport: Codable, Identifiable, Hashable {
 }
 
 enum AirportCatalog {
+    static let cityAliases: [String: (previous: String, english: String)] = Dictionary(
+        uniqueKeysWithValues: airports.compactMap { airport in
+            airport.localCity.map { (airport.code, (previous: $0, english: airport.city)) }
+        }
+    )
     static let airports: [Airport] = {
         var file = Bundle.main.url(forResource: "airports", withExtension: "json")
         #if SWIFT_PACKAGE
@@ -57,11 +70,11 @@ enum FlightDistanceUnit: String, CaseIterable {
     case kilometers, miles, nauticalMiles
 
     var symbol: String {
-        switch self { case .kilometers: "km"; case .miles: "mi"; case .nauticalMiles: "sm" }
+        switch self { case .kilometers: "km"; case .miles: "mi"; case .nauticalMiles: "nmi" }
     }
 
     var label: String {
-        switch self { case .kilometers: "Kilometer"; case .miles: "Landmeilen"; case .nauticalMiles: "Seemeilen" }
+        switch self { case .kilometers: "Kilometers"; case .miles: "Miles"; case .nauticalMiles: "Nautical miles" }
     }
 
     func value(kilometers: Double) -> Double {
@@ -109,11 +122,11 @@ struct FlightProfile {
         let cruiseSeconds = max(0, self.distanceKm - rampKm * scale) / cruise * 3_600
         cruiseAltitude = min(11_300, 200 + self.distanceKm * 27)
         let legs = [
-            (rollSeconds * scale, 0.0, rotation, "Startlauf"),
-            (climbSeconds * scale, rotation, cruise, "Steigflug"),
-            (cruiseSeconds, cruise, cruise, "Reiseflug"),
-            (descentSeconds * scale, cruise, approach, "Sinkflug"),
-            (landingSeconds * scale, approach, 0.0, "Landung")
+            (rollSeconds * scale, 0.0, rotation, "Takeoff roll"),
+            (climbSeconds * scale, rotation, cruise, "Climb"),
+            (cruiseSeconds, cruise, cruise, "Cruise"),
+            (descentSeconds * scale, cruise, approach, "Descent"),
+            (landingSeconds * scale, approach, 0.0, "Landing")
         ]
         var built: [Segment] = []
         var time = 0.0
@@ -130,14 +143,14 @@ struct FlightProfile {
 
     func position(at elapsed: TimeInterval) -> (km: Double, speed: Double, altitude: Double, stage: String) {
         guard let segment = segments.first(where: { elapsed < $0.start + $0.duration && $0.duration > 0 }) else {
-            return (distanceKm, 0, 0, "Gelandet")
+            return (distanceKm, 0, 0, "Landed")
         }
         let f = min(1, max(0, (elapsed - segment.start) / segment.duration))
         let altitude: Double
         switch segment.label {
-        case "Steigflug": altitude = cruiseAltitude * f
-        case "Reiseflug": altitude = cruiseAltitude
-        case "Sinkflug": altitude = cruiseAltitude * (1 - f)
+        case "Climb": altitude = cruiseAltitude * f
+        case "Cruise": altitude = cruiseAltitude
+        case "Descent": altitude = cruiseAltitude * (1 - f)
         default: altitude = 0
         }
         return (segment.distance(at: f), segment.speed(at: f), altitude, segment.label)
@@ -473,14 +486,14 @@ final class FlightModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private static func folded(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Airport.german)
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Airport.english)
     }
 
     func search(_ query: String) -> [Airport] {
         let term = Self.folded(query.trimmingCharacters(in: .whitespacesAndNewlines))
         if term.isEmpty { return airports }
         if searchIndex.isEmpty {
-            searchIndex = airports.map { Self.folded([$0.code, $0.icao ?? "", $0.city, $0.name, $0.country].joined(separator: " ")) }
+            searchIndex = airports.map { Self.folded([$0.code, $0.icao ?? "", $0.city, $0.localCity ?? "", $0.name, $0.country].joined(separator: " ")) }
         }
         let tokens = term.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         var matches = zip(airports, searchIndex).compactMap { airport, indexed in
@@ -508,7 +521,7 @@ final class FlightModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard canChooseRoute, !isLocating else { return }
         isLocating = true
         nearestDistanceKm = nil
-        locationMessage = "Standort wird ermittelt …"
+        locationMessage = "Finding your location…"
         let manager = CLLocationManager()
         locationManager = manager
         manager.delegate = self
@@ -521,13 +534,13 @@ final class FlightModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
         case .restricted, .denied:
-            locationMessage = "Standortzugriff fehlt. Wähle einen Flughafen oder erlaube den Zugriff in den Systemeinstellungen."
+            locationMessage = "Location access is off. Choose an airport or allow access in System Settings."
             endLocationSearch()
         default:
             guard locationTimeout == nil else { return }
             manager.requestLocation()
             let timeout = Timer(timeInterval: 25, repeats: false) { [weak self] _ in
-                self?.locationMessage = "Kein Standort empfangen. Wähle einen Flughafen oder versuche es erneut."
+                self?.locationMessage = "Your location could not be found. Choose an airport or try again."
                 self?.endLocationSearch()
             }
             RunLoop.main.add(timeout, forMode: .common)
@@ -547,14 +560,14 @@ final class FlightModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         if let nearest = nearbyAirports.first {
             setOrigin(nearest)
             nearestDistanceKm = nearest.distanceKm(to: location.coordinate)
-            locationMessage = "Nächster Flughafen " + nearest.code
+            locationMessage = "Nearest airport: " + nearest.code
         }
         endLocationSearch()
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         guard manager === locationManager, isLocating else { return }
-        locationMessage = "Standort nicht verfügbar. Prüfe die Ortungsdienste oder wähle deinen Abflugort auf der Karte."
+        locationMessage = "Location unavailable. Check Location Services or choose a departure airport on the map."
         endLocationSearch()
     }
 

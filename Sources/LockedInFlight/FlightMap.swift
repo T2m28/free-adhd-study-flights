@@ -935,8 +935,8 @@ final class FlightChart: NSView, MKMapViewDelegate, FlightZoomTarget {
         v.canShowCallout = false
         v.displayPriority = mark.role == 0 ? .defaultLow : .required
         v.zPriority = mark.role == 0 ? .min : .defaultUnselected
-        let endpoint = mark.role == 1 ? "Abflug · " : mark.role == 2 ? "Ziel · " : ""
-        v.toolTip = endpoint + mark.airport.city + " · " + mark.airport.code
+        let endpoint = mark.role == 1 ? "Departure · " : mark.role == 2 ? "Destination · " : ""
+        v.toolTip = endpoint + mark.airport.displayCity + " · " + mark.airport.code
         v.setAccessibilityLabel(v.toolTip)
         v.image = markerImage(mark)
         let sign: CGFloat = mark.labelOnLeft ? -1 : 1
@@ -1033,7 +1033,7 @@ private final class FlightArtwork: NSView {
         return !isHidden && bounds.contains(jet.point)
     }
     override func accessibilityRole() -> NSAccessibility.Role? { .image }
-    override func accessibilityLabel() -> String? { "Flugzeug" }
+    override func accessibilityLabel() -> String? { "Aircraft" }
     override func accessibilityFrame() -> NSRect {
         guard let jet = nativeJet, let window else { return super.accessibilityFrame() }
         let rect = CGRect(x: jet.point.x - 16, y: jet.point.y - 16, width: 32, height: 32)

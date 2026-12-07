@@ -12,8 +12,8 @@ struct Arrival: View {
                 Spacer()
                 VStack(alignment: .leading, spacing: 17) {
                     Image(systemName: "airplane.arrival").font(.system(size: 31))
-                    Text("Gelandet in " + model.destination.city).font(.system(size: 35, weight: .bold)).tracking(-1.4)
-                    Text("\(durationText(model.durationMinutes)) Fokuszeit auf Flug \(model.ticket?.flightNumber ?? "—").")
+                    Text("Landed in " + model.destination.displayCity).font(.system(size: 35, weight: .bold)).tracking(-1.4)
+                    Text("\(durationText(model.durationMinutes)) of focus time on flight \(model.ticket?.flightNumber ?? "—").")
                         .foregroundStyle(.white.opacity(0.72))
                     Divider()
                     HStack {
@@ -21,8 +21,8 @@ struct Arrival: View {
                         Text(model.destination.code); Spacer()
                         Text(logDistance(model.distanceKm, unit: unit)).font(.body.monospacedDigit())
                     }.font(.title2.monospaced().bold())
-                    PrimaryAction(title: "Zur Flughafenauswahl") { model.newFlight() }
-                    Button(action: history) { Label("Flugbuch öffnen", systemImage: "book.closed") }
+                    PrimaryAction(title: "Choose another route") { model.newFlight() }
+                    Button(action: history) { Label("Open flight log", systemImage: "book.closed") }
                         .buttonStyle(.plain)
                 }.padding(30).frame(width: 480).foregroundStyle(.white)
                     .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
@@ -48,27 +48,27 @@ struct Logbook: View {
             if let entry = selected {
                 detail(entry)
             } else {
-                SheetTitle(title: "Dein Flugbuch") { dismiss() }
+                SheetTitle(title: "Your flight log") { dismiss() }
                 if model.history.isEmpty && current == nil {
                     VStack(spacing: 10) {
                         Image(systemName: "book.closed").font(.system(size: 35, weight: .light))
                             .padding(.bottom, 4).foregroundStyle(Palette.muted)
-                        Text("Noch keine Flüge").font(.title3.weight(.semibold))
-                        Text("Dein erster Flug erscheint hier, sobald du startest.")
+                        Text("No flights yet").font(.title3.weight(.semibold))
+                        Text("Your first flight will appear here after takeoff.")
                             .font(.callout).foregroundStyle(Palette.muted)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     HStack(spacing: 0) {
-                        metric("Gespeicherte Flüge", value: model.history.count.formatted())
-                        metric("Fokuszeit", value: logDuration(summary.seconds))
-                        metric(summary.includesEstimate ? "Strecke gelandeter Flüge · ca." : "Strecke gelandeter Flüge",
+                        metric("Saved flights", value: model.history.count.formatted(.number.locale(Airport.english)))
+                        metric("Focus time", value: logDuration(summary.seconds))
+                        metric(summary.includesEstimate ? "Completed distance (est.)" : "Completed distance",
                                value: logDistance(summary.kilometers, unit: unit))
                     }.padding(.vertical, 16)
                     Divider()
                     HStack {
-                        Picker("Ansicht", selection: $showMap) {
-                            Text("Flüge").tag(false)
-                            Text("Routenkarte").tag(true)
+                        Picker("View", selection: $showMap) {
+                            Text("Flights").tag(false)
+                            Text("Route map").tag(true)
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                         Spacer()
@@ -84,8 +84,8 @@ struct Logbook: View {
                         FlightLogRouteMap(overview: summary.overview)
                     } else if filtered.isEmpty && !showCurrent {
                         VStack(spacing: 8) {
-                            Text("Keine passenden Flüge").font(.headline)
-                            Button("Filter zurücksetzen") { status = .all }
+                            Text("No matching flights").font(.headline)
+                            Button("Reset filter") { status = .all }
                         }.frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         ScrollView {
@@ -122,7 +122,7 @@ struct Logbook: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
-                Text("Verbleibend").font(.caption).foregroundStyle(Palette.muted)
+                Text("Time remaining").font(.caption).foregroundStyle(Palette.muted)
                 Text(clockText(flight.remaining)).font(.system(.title3, design: .monospaced).weight(.semibold))
             }
         }
@@ -147,19 +147,19 @@ struct Logbook: View {
                 }.frame(width: 60, alignment: .leading)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(entry.origin.code + " → " + entry.destination.code).font(.system(.headline, design: .monospaced))
-                    Text(entry.origin.city + " nach " + entry.destination.city).font(.caption).foregroundStyle(Palette.muted)
+                    Text(entry.origin.displayCity + " to " + entry.destination.displayCity).font(.caption).foregroundStyle(Palette.muted)
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 3) {
                     Text(logDuration(entry.elapsedSeconds ?? entry.minutes * 60)).font(.callout.weight(.medium)).monospacedDigit()
-                    Text(entry.endedEarly ? "Vorzeitig beendet" : "Gelandet")
+                    Text(entry.endedEarly ? "Ended early" : "Landed")
                         .font(.caption).foregroundStyle(Palette.muted)
                 }
                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Palette.muted)
             }
             .lineLimit(1).padding(.horizontal, 4).padding(.vertical, 12).contentShape(Rectangle())
         }.buttonStyle(.plain)
-        .accessibilityHint("Flugeintrag mit Route öffnen")
+        .accessibilityHint("Open this flight and its route")
     }
 
     private func detail(_ entry: FlightRecord) -> some View {
@@ -168,11 +168,11 @@ struct Logbook: View {
                 Button { selected = nil } label: {
                     Image(systemName: "chevron.left").frame(width: 28, height: 28)
                         .background(.black.opacity(0.07), in: Circle())
-                }.buttonStyle(.plain).accessibilityLabel("Zurück zum Flugbuch").help("Zurück zum Flugbuch")
+                }.buttonStyle(.plain).accessibilityLabel("Back to flight log").help("Back to flight log")
                 SheetTitle(title: entry.origin.code + " → " + entry.destination.code) { dismiss() }
             }
             HStack(alignment: .firstTextBaseline) {
-                Text(entry.origin.city + " nach " + entry.destination.city)
+                Text(entry.origin.displayCity + " to " + entry.destination.displayCity)
                     .font(.headline).lineLimit(2)
                 Spacer()
                 if let number = entry.flightNumber {
@@ -181,22 +181,22 @@ struct Logbook: View {
                 }
             }.padding(.vertical, 10)
             if entry.endedEarly {
-                Label("Vorzeitig beendet · Geplante Route", systemImage: "stop.circle")
+                Label("Ended early · Planned route", systemImage: "stop.circle")
                     .font(.caption.weight(.medium)).padding(.bottom, 7)
             }
             FlightMap(origin: entry.origin, destination: entry.destination, airports: [],
                       progress: nil, mode: .standard, followPlane: false, resetID: 0, onAirport: { _ in })
                 .clipShape(RoundedRectangle(cornerRadius: 9))
-                .accessibilityLabel("Flugroute von " + entry.origin.city + " nach " + entry.destination.city)
+                .accessibilityLabel("Flight route from " + entry.origin.displayCity + " to " + entry.destination.displayCity)
             HStack(alignment: .top, spacing: 20) {
                 if let start = entry.departedAt {
-                    field("Abflug", start.formatted(Self.dateFormat))
+                    field("Departure", start.formatted(Self.dateFormat))
                 }
-                field(entry.endedEarly ? "Beendet" : "Landung", entry.date.formatted(Self.dateFormat))
+                field(entry.endedEarly ? "Ended" : "Landing", entry.date.formatted(Self.dateFormat))
             }.padding(.top, 12)
             HStack(alignment: .top, spacing: 16) {
-                field("Fokuszeit", logDuration(entry.elapsedSeconds ?? entry.minutes * 60))
-                field(entry.distanceKm == nil ? "Flugstrecke · ca." : "Geflogen",
+                field("Focus time", logDuration(entry.elapsedSeconds ?? entry.minutes * 60))
+                field(entry.distanceKm == nil ? "Estimated distance flown" : "Distance flown",
                       logDistance(entry.distanceKm ?? (entry.flownFraction ?? 1) * AirRouteGeometry(from: entry.origin, to: entry.destination).distanceKm, unit: unit))
             }.padding(.top, 10)
         }
@@ -209,7 +209,7 @@ struct Logbook: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private static let dateFormat = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Airport.german)
+    private static let dateFormat = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Airport.english)
 }
 
 private struct FlightLogSummary {
@@ -231,11 +231,11 @@ private struct FlightLogSummary {
 }
 
 private enum FlightLogStatus: String, CaseIterable {
-    case all = "Alle Flüge"
-    case flying = "Im Flug"
-    case paused = "Pausiert"
-    case landed = "Gelandet"
-    case endedEarly = "Vorzeitig beendet"
+    case all = "All flights"
+    case flying = "In flight"
+    case paused = "Paused"
+    case landed = "Landed"
+    case endedEarly = "Ended early"
 }
 
 private struct CurrentLogFlight {
@@ -250,17 +250,17 @@ private struct CurrentLogFlight {
         case .planning, .ticket, .arrived: return nil
         }
         guard let ticket = model.ticket, model.history.first?.id != ticket.id else { return nil }
-        let destination = model.isSurpriseFlight ? "Überraschungsziel" : model.destination.code
+        let destination = model.isSurpriseFlight ? "Mystery destination" : model.destination.code
         route = model.origin.code + " → " + destination
         remaining = model.remainingSeconds
     }
 }
 
 private func logDuration(_ seconds: Int) -> String {
-    seconds < 60 ? "\(seconds) Sek." : durationText(seconds / 60)
+    seconds < 60 ? "\(seconds) sec" : durationText(seconds / 60)
 }
 
 private func logDistance(_ kilometers: Double, unit: FlightDistanceUnit) -> String {
-    let value = unit.value(kilometers: kilometers).formatted(.number.precision(.fractionLength(0)).locale(Airport.german))
+    let value = unit.value(kilometers: kilometers).formatted(.number.precision(.fractionLength(0)).locale(Airport.english))
     return value + " " + unit.symbol
 }

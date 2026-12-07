@@ -90,13 +90,13 @@ struct FlightLogRouteMap: View {
 
     var body: some View {
         if overview.airports.isEmpty {
-            Text("Nach der ersten Landung erscheint hier deine geflogene Route.")
+            Text("Your route will appear here after your first landing.")
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !useAppleMaps {
             LocalLogGlobe(overview: overview)
                 .clipShape(RoundedRectangle(cornerRadius: 9))
-                .accessibilityLabel("Lokale Routenkarte der gelandeten Flüge")
+                .accessibilityLabel("Offline route map of completed flights")
         } else {
             Map(initialPosition: .rect(overview.bounds), interactionModes: [.pan, .zoom]) {
                 ForEach(overview.tracks) { track in
@@ -108,13 +108,13 @@ struct FlightLogRouteMap: View {
                     Annotation(airport.code, coordinate: airport.coordinate) {
                         Circle().fill(.white)
                             .overlay(Circle().stroke(.black, lineWidth: 2)).frame(width: 8, height: 8)
-                            .accessibilityLabel(airport.city + " · " + airport.code)
+                            .accessibilityLabel(airport.displayCity + " · " + airport.code)
                     }
                 }
             }
             .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
             .clipShape(RoundedRectangle(cornerRadius: 9))
-            .accessibilityLabel("Routenkarte der gelandeten Flüge")
+            .accessibilityLabel("Route map of completed flights")
         }
     }
 }

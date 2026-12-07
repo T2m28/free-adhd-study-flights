@@ -91,7 +91,7 @@ final class FlightAudio: ObservableObject {
         } catch {
             if !startFailed {
                 Logger(subsystem: "studio.lockedinflight.mac", category: "Audio")
-                    .error("Audioausgabe konnte nicht starten: \(error.localizedDescription, privacy: .public)")
+                    .error("Could not start audio output: \(error.localizedDescription, privacy: .public)")
             }
             startFailed = true
             // A route can take time to become available, even with no further flight timer updates.
@@ -146,18 +146,18 @@ final class FlightAudio: ObservableObject {
 
         let notice: String?
         if device == kAudioObjectUnknown {
-            notice = "Kein Audioausgabegerät verfügbar."
+            notice = "No audio output device is available."
         } else if startFailed {
-            notice = "Audioausgabe unterbrochen. Erneuter Verbindungsversuch läuft."
+            notice = "Audio output was interrupted. Reconnecting…"
         } else if let device {
             let scope = kAudioDevicePropertyScopeOutput
             let mute: UInt32? = Self.property(device, kAudioDevicePropertyMute, scope: scope)
             let level: Float32? = Self.property(device, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, scope: scope)
                 ?? Self.property(device, kAudioDevicePropertyVolumeScalar, scope: scope)
             if mute == 1 {
-                notice = "Die Mac-Ausgabe ist stummgeschaltet."
+                notice = "Your Mac is muted."
             } else if level == 0 {
-                notice = "Die Mac-Lautstärke steht auf 0 %."
+                notice = "Your Mac’s volume is at 0%."
             } else {
                 notice = nil
             }
