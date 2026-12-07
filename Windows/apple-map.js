@@ -88,9 +88,10 @@ const AppleFlightMap = (() => {
         <p class="notice-text" role="status"></p><div class="notice-links"><a class="primary apple-link" target="_blank" rel="noopener noreferrer">Open in Apple Maps ↗</a><a class="dest-link" target="_blank" rel="noopener noreferrer">Destination ↗</a>
         <button type="button" class="outline token-open">Connect Apple Maps</button><button type="button" class="outline map-retry" hidden>Retry</button></div>
         <form class="token-form" hidden><label>Public MapKit JS token<input class="search token-input" type="password" autocomplete="off" spellcheck="false"></label>
-        <small>Use a browser token from Apple Developer for this site's domain. Never enter a signing key.</small><button class="outline" type="submit">Apply token</button></form></div></div>
+        <small>Use an <a href="https://developer.apple.com/documentation/mapkitjs/creating-a-maps-token" target="_blank" rel="noopener noreferrer">Apple Maps browser token</a> for <b class="token-domain"></b>. Never enter a signing key.</small><button class="outline" type="submit">Apply token</button></form></div></div>
         <div class="apple-controls" hidden><button type="button" class="fit" title="Show the entire route">Fit route</button><button type="button" class="follow" title="Follow the aircraft">Follow</button><button type="button" class="style" title="Change map style">Satellite</button></div>`;
       this.$=s=>this.el.querySelector(s);this.link=this.$('.apple-link');this.notice=this.$('.apple-notice');
+      this.$('.token-domain').textContent=location.hostname||'the hosted map page';
       this.$('.fit').onclick=()=>this.fit();this.$('.follow').onclick=()=>this.follow();this.$('.style').onclick=()=>this.changeStyle();
       this.$('.token-open').onclick=()=>{const f=this.$('.token-form');f.hidden=!f.hidden;if(!f.hidden)this.$('.token-input').focus();};
       this.$('.token-form').onsubmit=e=>{
@@ -118,7 +119,7 @@ const AppleFlightMap = (() => {
       try{
         const mk=await sdk();if(this.dead||generation!==this.generation)return;
         if(!this.map){
-          this.map=new mk.Map(this.$('.apple-canvas'),{colorScheme:mk.Map.ColorSchemes.Dark,mapType:mk.Map.MapTypes.Standard,showsZoomControl:true,showsCompass:mk.FeatureVisibility.Visible,showsMapTypeControl:false});
+          this.map=new mk.Map(this.$('.apple-canvas'),{colorScheme:mk.Map.ColorSchemes.Dark,mapType:mk.Map.MapTypes.Standard,showsZoomControl:true,showsMapTypeControl:false});
           this.runtimeError=e=>{sdkPromise=null;this.message('Apple Maps is unavailable',e.status==='Too Many Requests'?'The Apple Maps request limit has been reached. Try again later.':'MapKit could not connect. Check your token and internet connection.','retry');};
           mk.addEventListener('error',this.runtimeError);
           this.move=()=>this.extraPins();

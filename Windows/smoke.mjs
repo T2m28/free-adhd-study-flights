@@ -1,5 +1,6 @@
 // Run in a fresh browser profile. Capture only this application's viewport.
 import assert from 'node:assert/strict';
+import { testAppleAdapter } from './mapkit-adapter-check.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -131,6 +132,8 @@ try {
   assert.match(await evaluate("document.getElementById('log-list').textContent"), /Arrived/);
   assert.deepEqual(failures, [], 'Browser runtime errors');
   assert.ok(requests.every(url => url.split('#')[0] === appConfig),'Local file attempted a request outside the configured map bridge');
+  await testAppleAdapter({file,command,evaluate,click,visible,until});
+  assert.deepEqual(failures, [], 'Adapter test runtime errors');
   console.log('Verified the pinned map bridge, Apple Maps external links and the no-network path.');
   console.log('Passed launch, takeoff, pause, reload, resume, early ending, scheduled landing and logbook in an isolated offline session.');
 } finally {
