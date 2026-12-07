@@ -1,0 +1,24 @@
+# macOS and local build products
+.DS_Store
+._*
+*.app/
+*.dSYM/
+.build/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# Local screenshots and reference material
+/Flugansicht.jpg
+/Referenz.md
+
+# Exported preferences, development secrets and signing material
+studio.lockedinflight.mac.plist
+flight_state_v1*
+.env
+.env.*
+*.p8
+*.p12
+*.mobileprovision
+*.provisionprofile

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>studio.lockedinflight.mac</string>
+<key>CFBundleName</key><string>Locked In Flight</string>
+<key>CFBundleDisplayName</key><string>Locked In Flight</string>
+<key>CFBundleExecutable</key><string>LockedInFlight</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>2.0.0</string>
+<key>CFBundleVersion</key><string>14</string>
+<key>CFBundleDevelopmentRegion</key><string>de</string>
+<key>CFBundleLocalizations</key><array><string>de</string></array>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSLocationUsageDescription</key><string>Locked In Flight sucht für deinen Abflug die nächstgelegenen Flughäfen.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>Dein Standort wird für die Auswahl eines nahen Abflughafens verwendet.</string>
+</dict></plist>
